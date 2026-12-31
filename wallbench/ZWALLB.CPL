@@ -1,0 +1,1049 @@
+SYSTEM WALLB (EXP=D)
+FILE CRT:SYSIPT
+INTEGER SEL,BSEL,BLEN,NFRM,NBAT,FRM,BATCH,PHASE
+INTEGER T0,T1,ELAP,NSEG,YCOUNT,SECRAT,YLDMS
+INTEGER BT0,BT1,BTICK,BPEAK,BNON
+INTEGER IBASE,IEND,OBASE,OEND,RBASE,REND,IPTR,OPTR
+INTEGER RPTR,VPTR,ISEG,CWORD,GVAL,NCROS
+INTEGER ILFT,BLFT,WLFT,WVAL,AVAL,EVAL
+INTEGER CSUM,SDIF,DX,DZ,P1,P2,P3,RX,RZ
+INTEGER AXV,AZV,BXV,BZV,KEEPV,PXA,PXB
+INTEGER FRX,FRZ,HIX,HIZ,DELZ,SCALEV,PROD
+SET NSEGS:32
+SET TFRMS:100
+SET PFRMS:20
+SET WWORDS:15
+SET CAMX:256
+SET CAMZ:512
+SET COSV:237
+SET SINV:98
+SET CUTZ:257
+SET FOCAL:160
+SET CENTER:160
+SET ZPRZ0:0
+SET ONEV:1
+FORMAT FTXT:C60
+FORMAT FNUM:C32,N10
+FORMAT FIN:N1
+ENTRY
+OPEN IO CRT
+WRITE(CRT,FTXT) 'WALLB: ALL-CROSSING WALL BATCH BENCHMARK.'
+WRITE(CRT,FTXT) '32 SEGMENTS PER FRAME AT 22.5 DEGREES.'
+WRITE(CRT,FTXT) 'BATCH: 1=1, 2=4, 3=8, 4=16, 5=32, 0=EXIT.'
+READ(CRT,FIN) SEL
+IF (STATUS) STOP 1
+IF (SEL.EQ.0) STOP 0
+IF (SEL.LT.1) STOP 1
+IF (SEL.GT.5) STOP 1
+BSEL=1
+IF (SEL.EQ.2) BSEL=4
+IF (SEL.EQ.3) BSEL=8
+IF (SEL.EQ.4) BSEL=16
+IF (SEL.EQ.5) BSEL=32
+WRITE(CRT,FNUM) 'SELECTED SEGMENTS PER BATCH',BSEL
+IBASE=0
+IEND=0
+OBASE=0
+OEND=0
+RBASE=0
+REND=0
+ILFT=0
+BLFT=0
+WLFT=0
+DIRECT
+        STK     X,6
+        LDA=    WINPUT
+        STA/    IBASE+2
+        LDA=    WIGUAR
+        STA/    IEND+2
+        LDA=    WOUT
+        STA/    OBASE+2
+        LDA=    WOGUAR
+        STA/    OEND+2
+        LDA=    WREF
+        STA/    RBASE+2
+        LDA=    WRGUAR
+        STA/    REND+2
+        ZAD     /COSV+2(2),/CSUM(4)
+        A       /SINV+2(2),/CSUM(4)
+        ZAD     /SINV+2(2),/SDIF(4)
+        S       /COSV+2(2),/SDIF(4)
+        POP     X,6
+CPL
+PHASE=1
+BLEN=1
+NFRM=1
+WRITE(CRT,FTXT) 'PREFLIGHT: 1 SEGMENT PER YIELD.'
+WPHASE:
+NBAT=NSEGS/BLEN
+FRM=0
+BPEAK=0
+BNON=0
+IF (PHASE.NE.2) GO TO WFRAME
+GTIME(INTEGER,T0)
+WFRAME:
+IPTR=IBASE
+OPTR=OBASE
+NCROS=0
+BATCH=0
+WBATCH:
+IF (PHASE.NE.3) GO TO WALLDO
+GTIME(INTEGER,BT0)
+WALLDO:
+DIRECT
+        STK     X,6
+        LDA/    IPTR+2
+        XAY
+        LDA/    OPTR+2
+        XAZ
+        LDA/    BLEN+2
+        STA/    BLFT+2
+WSEG EQU *
+        ZAD     /ZPRZ0(4),/KEEPV(4)
+        LDA=    2
+        STA/    ILFT+2
+RVERT EQU *
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/DX(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/DZ(4)
+        S       /CAMX(4),/DX(4)
+        S       /CAMZ(4),/DZ(4)
+        ZAD     /DX(4),/P1(4)
+        A       /DZ(4),/P1(4)
+        M       /COSV+2(2),/P1(4)
+        ZAD     /P1(4),/P3(4)
+        ZAD     /DZ(4),/P2(4)
+        M       /CSUM+2(2),/P2(4)
+        S       /P2(4),/P1(4)
+        ZAD     /P1(3),/RX(4)
+        ZAD     /DX(4),/P2(4)
+        M       /SDIF+2(2),/P2(4)
+        A       /P2(4),/P3(4)
+        ZAD     /P3(3),/RZ(4)
+        C       /RX(4),/WMIN(4)
+        BGZ     RHIGH
+        C       /WMAX(4),/RX(4)
+        BGZ     RHIGH
+        C       /RZ(4),/WMIN(4)
+        BGZ     RHIGH
+        C       /WMAX(4),/RZ(4)
+        BGZ     RHIGH
+        JMP/    RSTOR
+RHIGH EQU *
+        LDA=    2
+        STA/    KEEPV+2
+RSTOR EQU *
+        LDA/    RX
+        STA+    Z+
+        LDA/    RX+2
+        STA+    Z+
+        LDA/    RZ
+        STA+    Z+
+        LDA/    RZ+2
+        STA+    Z+
+        LDA/    ILFT+2
+        DCA
+        STA/    ILFT+2
+        LDA/    ILFT+2
+        BZ      RFIN
+        ZAD     /RX(4),/AXV(4)
+        ZAD     /RZ(4),/AZV(4)
+        JMP/    RVERT
+RFIN EQU *
+        ZAD     /RX(4),/BXV(4)
+        ZAD     /RZ(4),/BZV(4)
+        C       /ZPRZ0(4),/KEEPV(4)
+        BGZ     WBADR
+        JMP/    WCLIP
+WBADR EQU *
+        JMP/    WZERO
+WCLIP EQU *
+        C       /AZV(4),/CUTZ(4)
+        BGZ     CAHIDE
+        C       /BZV(4),/CUTZ(4)
+        BGZ     CBHIDE
+        JMP/    CTEST
+CAHIDE EQU *
+        C       /BZV(4),/CUTZ(4)
+        BGZ     CBOTH
+        ZAD     /BXV(4),/FRX(4)
+        ZAD     /BZV(4),/FRZ(4)
+        ZAD     /AXV(4),/HIX(4)
+        ZAD     /AZV(4),/HIZ(4)
+        JMP/    CINTER
+CBOTH EQU *
+        JMP/    CDROP
+CBHIDE EQU *
+        ZAD     /AXV(4),/FRX(4)
+        ZAD     /AZV(4),/FRZ(4)
+        ZAD     /BXV(4),/HIX(4)
+        ZAD     /BZV(4),/HIZ(4)
+CINTER EQU *
+        A       /ONEV(4),/NCROS(4)
+        ZAD     /FRZ(4),/DELZ(4)
+        S       /HIZ(4),/DELZ(4)
+        ZAD     /FRZ(4),/SCALEV(4)
+        S       /CUTZ(4),/SCALEV(4)
+        ZAD     /HIX(4),/PROD(4)
+        S       /FRX(4),/PROD(4)
+        M       /SCALEV+2(2),/PROD(4)
+        D       /DELZ(4),/PROD(4)
+        A       /FRX(4),/PROD(4)
+        C       /AZV(4),/CUTZ(4)
+        BGZ     CPUTA
+        ZAD     /PROD(4),/BXV(4)
+        ZAD     /CUTZ(4),/BZV(4)
+        JMP/    CTEST
+CPUTA EQU *
+        ZAD     /PROD(4),/AXV(4)
+        ZAD     /CUTZ(4),/AZV(4)
+CTEST EQU *
+        C       /AZV(4),/BZV(4)
+        BGZ     CKEEP
+        C       /BZV(4),/AZV(4)
+        BGZ     CKEEP
+        C       /AXV(4),/BXV(4)
+        BGZ     CKEEP
+        C       /BXV(4),/AXV(4)
+        BGZ     CKEEP
+        JMP/    CDROP
+CKEEP EQU *
+        ZAD     /ONEV(4),/KEEPV(4)
+        JMP/    WPROJ
+CDROP EQU *
+        ZAD     /ZPRZ0(4),/KEEPV(4)
+WZERO EQU *
+        ZAD     /ZPRZ0(4),/AXV(4)
+        ZAD     /ZPRZ0(4),/AZV(4)
+        ZAD     /ZPRZ0(4),/BXV(4)
+        ZAD     /ZPRZ0(4),/BZV(4)
+        ZAD     /ZPRZ0(4),/PXA(4)
+        ZAD     /ZPRZ0(4),/PXB(4)
+        JMP/    WSTOR
+WPROJ EQU *
+        ZAD     /AXV(4),/PROD(4)
+        M       /FOCAL+2(2),/PROD(4)
+        D       /AZV+2(2),/PROD+1(3)
+        ZAD     /PROD+1(3),/PXA(4)
+        A       /CENTER(4),/PXA(4)
+        ZAD     /BXV(4),/PROD(4)
+        M       /FOCAL+2(2),/PROD(4)
+        D       /BZV+2(2),/PROD+1(3)
+        ZAD     /PROD+1(3),/PXB(4)
+        A       /CENTER(4),/PXB(4)
+WSTOR EQU *
+        LDA/    KEEPV+2
+        STA+    Z+
+        LDA/    AXV+2
+        STA+    Z+
+        LDA/    AZV+2
+        STA+    Z+
+        LDA/    BXV+2
+        STA+    Z+
+        LDA/    BZV+2
+        STA+    Z+
+        LDA/    PXA+2
+        STA+    Z+
+        LDA/    PXB+2
+        STA+    Z+
+        LDA/    BLFT+2
+        DCA
+        STA/    BLFT+2
+        LDA/    BLFT+2
+        BZ      WBEND
+        JMP/    WSEG
+WBEND EQU *
+        XFR     Y,A
+        STA/    IPTR+2
+        XFR     Z,A
+        STA/    OPTR+2
+        POP     X,6
+CPL
+IF (PHASE.NE.3) GO TO WYIELD
+GTIME(INTEGER,BT1)
+WYIELD:
+DIRECT
+        SVC     7
+CPL
+IF (PHASE.NE.3) GO TO WBADV
+BTICK=BT1-BT0
+IF (BTICK.LT.0) BTICK=BTICK+864000
+IF (BTICK.GT.BPEAK) BPEAK=BTICK
+IF (BTICK.GT.0) BNON=BNON+1
+WBADV:
+BATCH=BATCH+1
+IF (BATCH.LT.NBAT) GO TO WBATCH
+IF (IPTR.NE.IEND) GO TO WPBAD
+IF (OPTR.NE.OEND) GO TO WPBAD
+IF (NCROS.NE.NSEGS) GO TO WCBAD
+FRM=FRM+1
+IF (FRM.LT.NFRM) GO TO WFRAME
+IF (PHASE.NE.2) GO TO WVBEG
+GTIME(INTEGER,T1)
+ELAP=T1-T0
+IF (ELAP.LT.0) ELAP=ELAP+864000
+WVBEG:
+DIRECT
+        ZAD     /WIGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+DIRECT
+        ZAD     /WLEAD(4),/GVAL(4)
+CPL
+IF (GVAL.NE.87654321) GO TO WGBAD
+DIRECT
+        ZAD     /WOGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+DIRECT
+        ZAD     /WRGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+RPTR=RBASE
+VPTR=OBASE
+ISEG=1
+WVLOOP:
+DIRECT
+        STK     X,6
+        LDA/    RPTR+2
+        XAY
+        LDA/    VPTR+2
+        XAZ
+        LDA/    WWORDS+2
+        STA/    WLFT+2
+WCMP EQU *
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/EVAL(4)
+        LDA+    Z+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/AVAL(4)
+        C       /EVAL(4),/AVAL(4)
+        BNZ     WCEND
+        LDA/    WLFT+2
+        DCA
+        STA/    WLFT+2
+        LDA/    WLFT+2
+        BNZ     WCMP
+WCEND EQU *
+        XFR     Y,A
+        STA/    RPTR+2
+        XFR     Z,A
+        STA/    VPTR+2
+        POP     X,6
+CPL
+DIRECT
+        SVC     7
+CPL
+IF (WLFT.NE.0) GO TO WDIFF
+IF (ISEG.EQ.NSEGS) GO TO WVDONE
+ISEG=ISEG+1
+GO TO WVLOOP
+WVDONE:
+IF (RPTR.NE.REND) GO TO WVBAD
+IF (VPTR.NE.OEND) GO TO WVBAD
+IF (PHASE.EQ.2) GO TO WTPR
+IF (PHASE.EQ.3) GO TO WSPR
+WRITE(CRT,FTXT) 'PREFLIGHT: ALL OUTPUT WORDS AND GUARDS VERIFIED.'
+WRITE(CRT,FTXT) 'RUNNING THROUGHPUT PASS.'
+PHASE=2
+BLEN=BSEL
+NFRM=TFRMS
+GO TO WPHASE
+WTPR:
+NSEG=NSEGS*NFRM
+YCOUNT=NBAT*NFRM
+WRITE(CRT,FTXT) 'THROUGHPUT PASS VERIFIED.'
+WRITE(CRT,FNUM) 'SEGMENTS PER BATCH',BLEN
+WRITE(CRT,FNUM) 'FRAMES',NFRM
+WRITE(CRT,FNUM) 'SEGMENTS PROCESSED',NSEG
+WRITE(CRT,FNUM) 'TIMED SVC 7 CALLS',YCOUNT
+WRITE(CRT,FNUM) 'ELAPSED TENTHS',ELAP
+IF (ELAP.EQ.0) GO TO WTRZ
+SECRAT=NSEG*10
+SECRAT=SECRAT/ELAP
+YLDMS=ELAP*100
+YLDMS=YLDMS/YCOUNT
+WRITE(CRT,FNUM) 'SEGMENTS PER SECOND',SECRAT
+WRITE(CRT,FNUM) 'MEAN MS PER TIMED YIELD',YLDMS
+GO TO WSBGN
+WTRZ:
+WRITE(CRT,FTXT) 'CLOCK TOO COARSE FOR RATE CALCULATION.'
+WSBGN:
+WRITE(CRT,FTXT) 'RUNNING BATCH SAMPLE PASS.'
+PHASE=3
+NFRM=PFRMS
+GO TO WPHASE
+WSPR:
+YCOUNT=NBAT*NFRM
+WRITE(CRT,FTXT) 'BATCH SAMPLE PASS VERIFIED.'
+WRITE(CRT,FNUM) 'SEGMENTS PER BATCH',BLEN
+WRITE(CRT,FNUM) 'BATCHES SAMPLED',YCOUNT
+WRITE(CRT,FNUM) 'NONZERO BATCH SAMPLES',BNON
+WRITE(CRT,FNUM) 'MAX OBSERVED BATCH TENTHS',BPEAK
+WRITE(CRT,FTXT) 'WALL BATCH BENCHMARK COMPLETE.'
+STOP 0
+WDIFF:
+CWORD=WWORDS-WLFT+1
+WRITE(CRT,FNUM) 'FAILED PHASE',PHASE
+WRITE(CRT,FNUM) 'FAILED SEGMENT',ISEG
+WRITE(CRT,FNUM) 'OUTPUT WORD',CWORD
+WRITE(CRT,FNUM) 'ACTUAL WORD',AVAL
+WRITE(CRT,FNUM) 'EXPECTED WORD',EVAL
+STOP 1
+WPBAD:
+WRITE(CRT,FTXT) 'WALL FRAME CURSOR BAD.'
+WRITE(CRT,FNUM) 'INPUT CURSOR',IPTR
+WRITE(CRT,FNUM) 'EXPECTED INPUT CURSOR',IEND
+WRITE(CRT,FNUM) 'OUTPUT CURSOR',OPTR
+WRITE(CRT,FNUM) 'EXPECTED OUTPUT CURSOR',OEND
+STOP 1
+WCBAD:
+WRITE(CRT,FTXT) 'WALL FRAME DID NOT CLIP EVERY SEGMENT.'
+WRITE(CRT,FNUM) 'CROSSINGS IN FRAME',NCROS
+STOP 1
+WVBAD:
+WRITE(CRT,FTXT) 'WALL VERIFY CURSOR BAD.'
+STOP 1
+WGBAD:
+WRITE(CRT,FTXT) 'WALL BUFFER OR TABLE GUARD BAD.'
+STOP 1
+DIRECT
+WMIN EQU *
+        DW      X'FFFF'
+        DW      X'8000'
+WMAX EQU *
+        DW      X'0000'
+        DW      X'7FFF'
+WLEAD EQU *
+        DW      X'0539'
+        DW      X'7FB1'
+WOUT EQU *
+        DB      0,240
+        DB      0,240
+        DB      0,240
+        DB      0,240
+WOGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+WINPUT EQU *
+        DW      X'02BC'
+        DW      X'00FA'
+        DW      X'00C8'
+        DW      X'0384'
+        DW      X'00C8'
+        DW      X'0384'
+        DW      X'02BC'
+        DW      X'00FA'
+        DW      X'0016'
+        DW      X'0376'
+        DW      X'02A6'
+        DW      X'0269'
+        DW      X'02A6'
+        DW      X'0269'
+        DW      X'0016'
+        DW      X'0376'
+        DW      X'0100'
+        DW      X'0200'
+        DW      X'0280'
+        DW      X'0300'
+        DW      X'0280'
+        DW      X'0300'
+        DW      X'0100'
+        DW      X'0200'
+        DW      X'0400'
+        DW      X'0100'
+        DW      X'0000'
+        DW      X'0640'
+        DW      X'0000'
+        DW      X'0640'
+        DW      X'0400'
+        DW      X'0100'
+        DW      X'0000'
+        DW      X'0113'
+        DW      X'0320'
+        DW      X'0578'
+        DW      X'0320'
+        DW      X'0578'
+        DW      X'0000'
+        DW      X'0113'
+        DW      X'8000'
+        DW      X'0200'
+        DW      X'4650'
+        DW      X'4A38'
+        DW      X'4650'
+        DW      X'4A38'
+        DW      X'8000'
+        DW      X'0200'
+        DW      X'B5C8'
+        DW      X'B5C8'
+        DW      X'4A38'
+        DW      X'4A38'
+        DW      X'4A38'
+        DW      X'4A38'
+        DW      X'B5C8'
+        DW      X'B5C8'
+        DW      X'9C64'
+        DW      X'FC18'
+        DW      X'3A98'
+        DW      X'4844'
+        DW      X'3A98'
+        DW      X'4844'
+        DW      X'9C64'
+        DW      X'FC18'
+        DW      X'0000'
+        DW      X'0200'
+        DW      X'0258'
+        DW      X'038E'
+        DW      X'0258'
+        DW      X'038E'
+        DW      X'0000'
+        DW      X'0200'
+        DW      X'0200'
+        DW      X'0200'
+        DW      X'01CC'
+        DW      X'0384'
+        DW      X'01CC'
+        DW      X'0384'
+        DW      X'0200'
+        DW      X'0200'
+        DW      X'01A3'
+        DW      X'02D2'
+        DW      X'01A3'
+        DW      X'02D4'
+        DW      X'01A3'
+        DW      X'02D4'
+        DW      X'01A3'
+        DW      X'02D2'
+        DW      X'02A6'
+        DW      X'0267'
+        DW      X'0017'
+        DW      X'0378'
+        DW      X'0017'
+        DW      X'0378'
+        DW      X'02A6'
+        DW      X'0267'
+        DW      X'59D8'
+        DW      X'A240'
+        DW      X'8B52'
+        DW      X'33C2'
+        DW      X'8B52'
+        DW      X'33C2'
+        DW      X'59D8'
+        DW      X'A240'
+        DW      X'7773'
+        DW      X'D219'
+        DW      X'00C8'
+        DW      X'0384'
+        DW      X'00C8'
+        DW      X'0384'
+        DW      X'7773'
+        DW      X'D219'
+        DW      X'1000'
+        DW      X'FC18'
+        DW      X'1068'
+        DW      X'4650'
+        DW      X'1068'
+        DW      X'4650'
+        DW      X'1000'
+        DW      X'FC18'
+        DW      X'FE0C'
+        DW      X'F060'
+        DW      X'5C30'
+        DW      X'5C30'
+        DW      X'5C30'
+        DW      X'5C30'
+        DW      X'FE0C'
+        DW      X'F060'
+WIGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+WREF EQU *
+        DW      X'0000'
+        DW      X'01FF'
+        DW      X'FFFF'
+        DW      X'FFB7'
+        DW      X'FFFF'
+        DW      X'FF37'
+        DW      X'0000'
+        DW      X'0151'
+        DW      X'0001'
+        DW      X'FFC1'
+        DW      X'0101'
+        DW      X'FF37'
+        DW      X'0151'
+        DW      X'0079'
+        DW      X'0041'
+        DW      X'FFFF'
+        DW      X'FF37'
+        DW      X'0000'
+        DW      X'0151'
+        DW      X'0000'
+        DW      X'01FF'
+        DW      X'FFFF'
+        DW      X'FFB7'
+        DW      X'0001'
+        DW      X'FF37'
+        DW      X'0151'
+        DW      X'FFC1'
+        DW      X'0101'
+        DW      X'0041'
+        DW      X'0079'
+        DW      X'FFFF'
+        DW      X'FE98'
+        DW      X'0000'
+        DW      X'0100'
+        DW      X'0000'
+        DW      X'015E'
+        DW      X'0000'
+        DW      X'0102'
+        DW      X'0001'
+        DW      X'FFFB'
+        DW      X'0101'
+        DW      X'015E'
+        DW      X'0102'
+        DW      X'009D'
+        DW      X'0179'
+        DW      X'0000'
+        DW      X'015E'
+        DW      X'0000'
+        DW      X'0102'
+        DW      X'FFFF'
+        DW      X'FE98'
+        DW      X'0000'
+        DW      X'0100'
+        DW      X'0001'
+        DW      X'015E'
+        DW      X'0102'
+        DW      X'FFFB'
+        DW      X'0101'
+        DW      X'0179'
+        DW      X'009D'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0101'
+        DW      X'0000'
+        DW      X'0180'
+        DW      X'0001'
+        DW      X'00AD'
+        DW      X'0101'
+        DW      X'0101'
+        DW      X'0180'
+        DW      X'010B'
+        DW      X'010B'
+        DW      X'0000'
+        DW      X'0101'
+        DW      X'0000'
+        DW      X'0180'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0001'
+        DW      X'0101'
+        DW      X'0180'
+        DW      X'00AD'
+        DW      X'0101'
+        DW      X'010B'
+        DW      X'010B'
+        DW      X'0000'
+        DW      X'0329'
+        DW      X'0000'
+        DW      X'0039'
+        DW      X'FFFF'
+        DW      X'FD72'
+        DW      X'0000'
+        DW      X'038D'
+        DW      X'0001'
+        DW      X'01D1'
+        DW      X'0101'
+        DW      X'FD72'
+        DW      X'038D'
+        DW      X'01C1'
+        DW      X'002D'
+        DW      X'FFFF'
+        DW      X'FD72'
+        DW      X'0000'
+        DW      X'038D'
+        DW      X'0000'
+        DW      X'0329'
+        DW      X'0000'
+        DW      X'0039'
+        DW      X'0001'
+        DW      X'FD72'
+        DW      X'038D'
+        DW      X'01D1'
+        DW      X'0101'
+        DW      X'002D'
+        DW      X'01C1'
+        DW      X'FFFF'
+        DW      X'FF6D'
+        DW      X'FFFF'
+        DW      X'FEC2'
+        DW      X'0000'
+        DW      X'00A3'
+        DW      X'0000'
+        DW      X'0406'
+        DW      X'0001'
+        DW      X'FFF2'
+        DW      X'0101'
+        DW      X'00A3'
+        DW      X'0406'
+        DW      X'0098'
+        DW      X'00B9'
+        DW      X'0000'
+        DW      X'00A3'
+        DW      X'0000'
+        DW      X'0406'
+        DW      X'FFFF'
+        DW      X'FF6D'
+        DW      X'FFFF'
+        DW      X'FEC2'
+        DW      X'0001'
+        DW      X'00A3'
+        DW      X'0406'
+        DW      X'FFF2'
+        DW      X'0101'
+        DW      X'00B9'
+        DW      X'0098'
+        DW      X'FFFF'
+        DW      X'8893'
+        DW      X'FFFF'
+        DW      X'CE9E'
+        DW      X'0000'
+        DW      X'2485'
+        DW      X'0000'
+        DW      X'5D64'
+        DW      X'0001'
+        DW      X'BF9D'
+        DW      X'0101'
+        DW      X'2485'
+        DW      X'5D64'
+        DW      X'D88B'
+        DW      X'00DE'
+        DW      X'0000'
+        DW      X'2485'
+        DW      X'0000'
+        DW      X'5D64'
+        DW      X'FFFF'
+        DW      X'8893'
+        DW      X'FFFF'
+        DW      X'CE9E'
+        DW      X'0001'
+        DW      X'2485'
+        DW      X'5D64'
+        DW      X'BF9D'
+        DW      X'0101'
+        DW      X'00DE'
+        DW      X'D88B'
+        DW      X'FFFF'
+        DW      X'D78A'
+        DW      X'FFFF'
+        DW      X'9CA4'
+        DW      X'0000'
+        DW      X'2823'
+        DW      X'0000'
+        DW      X'5EE3'
+        DW      X'0001'
+        DW      X'012F'
+        DW      X'0101'
+        DW      X'2823'
+        DW      X'5EE3'
+        DW      X'015C'
+        DW      X'00E3'
+        DW      X'0000'
+        DW      X'2823'
+        DW      X'0000'
+        DW      X'5EE3'
+        DW      X'FFFF'
+        DW      X'D78A'
+        DW      X'FFFF'
+        DW      X'9CA4'
+        DW      X'0001'
+        DW      X'2823'
+        DW      X'5EE3'
+        DW      X'012F'
+        DW      X'0101'
+        DW      X'00E3'
+        DW      X'015C'
+        DW      X'FFFF'
+        DW      X'A51E'
+        DW      X'FFFF'
+        DW      X'D404'
+        DW      X'0000'
+        DW      X'1A6B'
+        DW      X'0000'
+        DW      X'5719'
+        DW      X'0001'
+        DW      X'CD61'
+        DW      X'0101'
+        DW      X'1A6B'
+        DW      X'5719'
+        DW      X'E11D'
+        DW      X'00D0'
+        DW      X'0000'
+        DW      X'1A6B'
+        DW      X'0000'
+        DW      X'5719'
+        DW      X'FFFF'
+        DW      X'A51E'
+        DW      X'FFFF'
+        DW      X'D404'
+        DW      X'0001'
+        DW      X'1A6B'
+        DW      X'5719'
+        DW      X'CD61'
+        DW      X'0101'
+        DW      X'00D0'
+        DW      X'E11D'
+        DW      X'FFFF'
+        DW      X'FF13'
+        DW      X'FFFF'
+        DW      X'FF9E'
+        DW      X'0000'
+        DW      X'00A6'
+        DW      X'0000'
+        DW      X'01F4'
+        DW      X'0001'
+        DW      X'0003'
+        DW      X'0101'
+        DW      X'00A6'
+        DW      X'01F4'
+        DW      X'00A1'
+        DW      X'00D5'
+        DW      X'0000'
+        DW      X'00A6'
+        DW      X'0000'
+        DW      X'01F4'
+        DW      X'FFFF'
+        DW      X'FF13'
+        DW      X'FFFF'
+        DW      X'FF9E'
+        DW      X'0001'
+        DW      X'00A6'
+        DW      X'01F4'
+        DW      X'0003'
+        DW      X'0101'
+        DW      X'00D5'
+        DW      X'00A1'
+        DW      X'0000'
+        DW      X'00ED'
+        DW      X'0000'
+        DW      X'0062'
+        DW      X'0000'
+        DW      X'0028'
+        DW      X'0000'
+        DW      X'01B5'
+        DW      X'0001'
+        DW      X'0090'
+        DW      X'0101'
+        DW      X'0028'
+        DW      X'01B5'
+        DW      X'00F9'
+        DW      X'00AE'
+        DW      X'0000'
+        DW      X'0028'
+        DW      X'0000'
+        DW      X'01B5'
+        DW      X'0000'
+        DW      X'00ED'
+        DW      X'0000'
+        DW      X'0062'
+        DW      X'0001'
+        DW      X'0028'
+        DW      X'01B5'
+        DW      X'0090'
+        DW      X'0101'
+        DW      X'00AE'
+        DW      X'00F9'
+        DW      X'0000'
+        DW      X'0046'
+        DW      X'0000'
+        DW      X'0100'
+        DW      X'0000'
+        DW      X'0045'
+        DW      X'0000'
+        DW      X'0102'
+        DW      X'0001'
+        DW      X'0045'
+        DW      X'0101'
+        DW      X'0045'
+        DW      X'0102'
+        DW      X'00CA'
+        DW      X'00CA'
+        DW      X'0000'
+        DW      X'0045'
+        DW      X'0000'
+        DW      X'0102'
+        DW      X'0000'
+        DW      X'0046'
+        DW      X'0000'
+        DW      X'0100'
+        DW      X'0001'
+        DW      X'0045'
+        DW      X'0102'
+        DW      X'0045'
+        DW      X'0101'
+        DW      X'00CA'
+        DW      X'00CA'
+        DW      X'0000'
+        DW      X'015F'
+        DW      X'0000'
+        DW      X'0100'
+        DW      X'FFFF'
+        DW      X'FE98'
+        DW      X'0000'
+        DW      X'0102'
+        DW      X'0001'
+        DW      X'FFFB'
+        DW      X'0101'
+        DW      X'FE98'
+        DW      X'0102'
+        DW      X'009D'
+        DW      X'FFC1'
+        DW      X'FFFF'
+        DW      X'FE98'
+        DW      X'0000'
+        DW      X'0102'
+        DW      X'0000'
+        DW      X'015F'
+        DW      X'0000'
+        DW      X'0100'
+        DW      X'0001'
+        DW      X'FE98'
+        DW      X'0102'
+        DW      X'FFFB'
+        DW      X'0101'
+        DW      X'FFC1'
+        DW      X'009D'
+        DW      X'0000'
+        DW      X'76E7'
+        DW      X'FFFF'
+        DW      X'C95D'
+        DW      X'FFFF'
+        DW      X'8001'
+        DW      X'0000'
+        DW      X'0103'
+        DW      X'0001'
+        DW      X'8009'
+        DW      X'0101'
+        DW      X'8001'
+        DW      X'0103'
+        DW      X'B0F6'
+        DW      X'B18E'
+        DW      X'FFFF'
+        DW      X'8001'
+        DW      X'0000'
+        DW      X'0103'
+        DW      X'0000'
+        DW      X'76E7'
+        DW      X'FFFF'
+        DW      X'C95D'
+        DW      X'0001'
+        DW      X'8001'
+        DW      X'0103'
+        DW      X'8009'
+        DW      X'0101'
+        DW      X'B18E'
+        DW      X'B0F6'
+        DW      X'0000'
+        DW      X'7FFE'
+        DW      X'0000'
+        DW      X'00FF'
+        DW      X'FFFF'
+        DW      X'FF37'
+        DW      X'0000'
+        DW      X'0151'
+        DW      X'0001'
+        DW      X'7CD9'
+        DW      X'0101'
+        DW      X'FF37'
+        DW      X'0151'
+        DW      X'4E59'
+        DW      X'0041'
+        DW      X'FFFF'
+        DW      X'FF37'
+        DW      X'0000'
+        DW      X'0151'
+        DW      X'0000'
+        DW      X'7FFE'
+        DW      X'0000'
+        DW      X'00FF'
+        DW      X'0001'
+        DW      X'FF37'
+        DW      X'0151'
+        DW      X'7CD9'
+        DW      X'0101'
+        DW      X'0041'
+        DW      X'4E59'
+        DW      X'0000'
+        DW      X'1025'
+        DW      X'0000'
+        DW      X'0046'
+        DW      X'FFFF'
+        DW      X'F41C'
+        DW      X'0000'
+        DW      X'4523'
+        DW      X'0001'
+        DW      X'0FD8'
+        DW      X'0101'
+        DW      X'F41C'
+        DW      X'4523'
+        DW      X'0A7D'
+        DW      X'0085'
+        DW      X'FFFF'
+        DW      X'F41C'
+        DW      X'0000'
+        DW      X'4523'
+        DW      X'0000'
+        DW      X'1025'
+        DW      X'0000'
+        DW      X'0046'
+        DW      X'0001'
+        DW      X'F41C'
+        DW      X'4523'
+        DW      X'0FD8'
+        DW      X'0101'
+        DW      X'0085'
+        DW      X'0A7D'
+        DW      X'0000'
+        DW      X'0403'
+        DW      X'FFFF'
+        DW      X'EE8D'
+        DW      X'0000'
+        DW      X'31E5'
+        DW      X'0000'
+        DW      X'7666'
+        DW      X'0001'
+        DW      X'0A3F'
+        DW      X'0101'
+        DW      X'31E5'
+        DW      X'7666'
+        DW      X'0700'
+        DW      X'00E3'
+        DW      X'0000'
+        DW      X'31E5'
+        DW      X'0000'
+        DW      X'7666'
+        DW      X'0000'
+        DW      X'0403'
+        DW      X'FFFF'
+        DW      X'EE8D'
+        DW      X'0001'
+        DW      X'31E5'
+        DW      X'7666'
+        DW      X'0A3F'
+        DW      X'0101'
+        DW      X'00E3'
+        DW      X'0700'
+WRGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+CPL
+END

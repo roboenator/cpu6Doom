@@ -1,0 +1,711 @@
+SYSTEM MATH32 (EXP=D)
+FILE CRT:SYSIPT
+INTEGER PROD
+SET SVA:1234
+SET SVB:23
+SET FVA:384
+SET FVB:576
+SET FSCALE:256
+SET QVA:98304
+SET QVB:147456
+RECORD WREC(8)
+INTEGER WPHI,WPLO
+ENDREC
+INTEGER SEL,NBATCH,NOPS,CNT,T0,T1,ELAP
+INTEGER PSEL
+INTEGER VAL1,VAL2,RES,EXPCT
+FORMAT FTXT:C60
+FORMAT FNUM:C32,N10
+FORMAT FIN:N1
+ENTRY
+OPEN IO CRT
+WRITE(CRT,FTXT) 'BATCHES: 1=200, 2=1000, 3=4000, 0=EXIT.'
+READ(CRT,FIN) SEL
+IF (STATUS) STOP 1
+IF (SEL.EQ.0) STOP 0
+IF (SEL.LT.1) STOP 1
+IF (SEL.GT.3) STOP 1
+NBATCH=200
+NOPS=3200
+IF (SEL.EQ.2) NBATCH=1000
+IF (SEL.EQ.2) NOPS=16000
+IF (SEL.EQ.3) NBATCH=4000
+IF (SEL.EQ.3) NOPS=64000
+WRITE(CRT,FNUM) 'BATCHES PER TEST',NBATCH
+WRITE(CRT,FNUM) 'OPERATIONS PER TEST',NOPS
+WRITE(CRT,FTXT) '16 OPERATIONS AND ONE SVC 7 PER BATCH.'
+WRITE(CRT,FTXT) 'CPU6 VARIABLE LENGTH ASSEMBLY ARITHMETIC.'
+VAL1=123456
+VAL2=123
+WRITE(CRT,FNUM) 'OPERAND A',VAL1
+WRITE(CRT,FNUM) 'OPERAND B',VAL2
+WRITE(CRT,FTXT) 'EMPTY LOOP BASELINE'
+CNT=0
+RES=0
+EXPCT=0
+GTIME(INTEGER,T0)
+TEMPTY:
+DIRECT
+        SVC     7
+CPL
+CNT=CNT+1
+IF (CNT.LT.NBATCH) GO TO TEMPTY
+GTIME(INTEGER,T1)
+ELAP=T1-T0
+IF (ELAP.LT.0) ELAP=ELAP+864000
+WRITE(CRT,FNUM) 'ELAPSED TENTHS',ELAP
+WRITE(CRT,FNUM) 'FINAL RESULT',RES
+IF (RES.NE.EXPCT) GO TO BADVAL
+WRITE(CRT,FTXT) 'ASM 32-BIT ZAD COPY'
+CNT=0
+RES=0
+EXPCT=123456
+DIRECT
+        ZAD     /VAL1(4),/RES(4)
+CPL
+IF (RES.NE.EXPCT) GO TO BADVAL
+RES=0
+GTIME(INTEGER,T0)
+TZCOPY:
+DIRECT
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        SVC     7
+CPL
+CNT=CNT+1
+IF (CNT.LT.NBATCH) GO TO TZCOPY
+GTIME(INTEGER,T1)
+ELAP=T1-T0
+IF (ELAP.LT.0) ELAP=ELAP+864000
+WRITE(CRT,FNUM) 'ELAPSED TENTHS',ELAP
+WRITE(CRT,FNUM) 'FINAL RESULT',RES
+IF (RES.NE.EXPCT) GO TO BADVAL
+WRITE(CRT,FTXT) 'ASM 32-BIT REGISTER COPY'
+CNT=0
+RES=0
+EXPCT=123456
+DIRECT
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+CPL
+IF (RES.NE.EXPCT) GO TO BADVAL
+RES=0
+GTIME(INTEGER,T0)
+TRCOPY:
+DIRECT
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        LDA/    VAL1
+        LDB/    VAL1+2
+        STA/    RES
+        STB/    RES+2
+        SVC     7
+CPL
+CNT=CNT+1
+IF (CNT.LT.NBATCH) GO TO TRCOPY
+GTIME(INTEGER,T1)
+ELAP=T1-T0
+IF (ELAP.LT.0) ELAP=ELAP+864000
+WRITE(CRT,FNUM) 'ELAPSED TENTHS',ELAP
+WRITE(CRT,FNUM) 'FINAL RESULT',RES
+IF (RES.NE.EXPCT) GO TO BADVAL
+WRITE(CRT,FTXT) 'ASM 32-BIT ADD'
+CNT=0
+RES=0
+EXPCT=123579
+DIRECT
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+CPL
+IF (RES.NE.EXPCT) GO TO BADVAL
+RES=0
+GTIME(INTEGER,T0)
+TADD:
+DIRECT
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        A       /VAL2(4),/RES(4)
+        SVC     7
+CPL
+CNT=CNT+1
+IF (CNT.LT.NBATCH) GO TO TADD
+GTIME(INTEGER,T1)
+ELAP=T1-T0
+IF (ELAP.LT.0) ELAP=ELAP+864000
+WRITE(CRT,FNUM) 'ELAPSED TENTHS',ELAP
+WRITE(CRT,FNUM) 'FINAL RESULT',RES
+IF (RES.NE.EXPCT) GO TO BADVAL
+WRITE(CRT,FTXT) 'ASM 32-BIT SUBTRACT'
+CNT=0
+RES=0
+EXPCT=123333
+DIRECT
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+CPL
+IF (RES.NE.EXPCT) GO TO BADVAL
+RES=0
+GTIME(INTEGER,T0)
+TSUB:
+DIRECT
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        S       /VAL2(4),/RES(4)
+        SVC     7
+CPL
+CNT=CNT+1
+IF (CNT.LT.NBATCH) GO TO TSUB
+GTIME(INTEGER,T1)
+ELAP=T1-T0
+IF (ELAP.LT.0) ELAP=ELAP+864000
+WRITE(CRT,FNUM) 'ELAPSED TENTHS',ELAP
+WRITE(CRT,FNUM) 'FINAL RESULT',RES
+IF (RES.NE.EXPCT) GO TO BADVAL
+CALL PGWAIT
+WRITE(CRT,FTXT) 'ASM 32-BIT MULTIPLY'
+CNT=0
+RES=0
+EXPCT=15185088
+DIRECT
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+CPL
+IF (RES.NE.EXPCT) GO TO BADVAL
+RES=0
+GTIME(INTEGER,T0)
+TMUL:
+DIRECT
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        M       /VAL2(4),/RES(4)
+        SVC     7
+CPL
+CNT=CNT+1
+IF (CNT.LT.NBATCH) GO TO TMUL
+GTIME(INTEGER,T1)
+ELAP=T1-T0
+IF (ELAP.LT.0) ELAP=ELAP+864000
+WRITE(CRT,FNUM) 'ELAPSED TENTHS',ELAP
+WRITE(CRT,FNUM) 'FINAL RESULT',RES
+IF (RES.NE.EXPCT) GO TO BADVAL
+WRITE(CRT,FTXT) 'ASM 32-BIT DIVIDE (D)'
+CNT=0
+RES=0
+EXPCT=1003
+DIRECT
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+CPL
+IF (RES.NE.EXPCT) GO TO BADVAL
+RES=0
+GTIME(INTEGER,T0)
+TDIV:
+DIRECT
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        ZAD     /VAL1(4),/RES(4)
+        D       /VAL2(4),/RES(4)
+        SVC     7
+CPL
+CNT=CNT+1
+IF (CNT.LT.NBATCH) GO TO TDIV
+GTIME(INTEGER,T1)
+ELAP=T1-T0
+IF (ELAP.LT.0) ELAP=ELAP+864000
+WRITE(CRT,FNUM) 'ELAPSED TENTHS',ELAP
+WRITE(CRT,FNUM) 'FINAL RESULT',RES
+IF (RES.NE.EXPCT) GO TO BADVAL
+WRITE(CRT,FTXT) 'ASM 16 X 16 TO 32 BIT MULTIPLY'
+CNT=0
+RES=0
+EXPCT=28382
+DIRECT
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+CPL
+IF (RES.NE.EXPCT) GO TO BADVAL
+RES=0
+GTIME(INTEGER,T0)
+TWMUL:
+DIRECT
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        ZAD     /SVA+2(2),/RES(4)
+        M       /SVB+2(2),/RES(4)
+        SVC     7
+CPL
+CNT=CNT+1
+IF (CNT.LT.NBATCH) GO TO TWMUL
+GTIME(INTEGER,T1)
+ELAP=T1-T0
+IF (ELAP.LT.0) ELAP=ELAP+864000
+WRITE(CRT,FNUM) 'ELAPSED TENTHS',ELAP
+WRITE(CRT,FNUM) 'FINAL RESULT',RES
+IF (RES.NE.EXPCT) GO TO BADVAL
+WRITE(CRT,FTXT) 'ASM Q8.8 MULTIPLY WITH D'
+CNT=0
+RES=0
+EXPCT=864
+DIRECT
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+CPL
+IF (RES.NE.EXPCT) GO TO BADVAL
+RES=0
+GTIME(INTEGER,T0)
+TQDIV:
+DIRECT
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        ZAD     /FVA(4),/RES(4)
+        M       /FVB(4),/RES(4)
+        D       /FSCALE(4),/RES(4)
+        SVC     7
+CPL
+CNT=CNT+1
+IF (CNT.LT.NBATCH) GO TO TQDIV
+GTIME(INTEGER,T1)
+ELAP=T1-T0
+IF (ELAP.LT.0) ELAP=ELAP+864000
+WRITE(CRT,FNUM) 'ELAPSED TENTHS',ELAP
+WRITE(CRT,FNUM) 'FINAL RESULT',RES
+IF (RES.NE.EXPCT) GO TO BADVAL
+WRITE(CRT,FTXT) 'ASM Q8.8 MULTIPLY WITH BYTE EXTRACTION'
+CNT=0
+RES=0
+EXPCT=864
+DIRECT
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+CPL
+IF (RES.NE.EXPCT) GO TO BADVAL
+RES=0
+GTIME(INTEGER,T0)
+TQBYTE:
+DIRECT
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+        SVC     7
+CPL
+CNT=CNT+1
+IF (CNT.LT.NBATCH) GO TO TQBYTE
+GTIME(INTEGER,T1)
+ELAP=T1-T0
+IF (ELAP.LT.0) ELAP=ELAP+864000
+WRITE(CRT,FNUM) 'ELAPSED TENTHS',ELAP
+WRITE(CRT,FNUM) 'FINAL RESULT',RES
+IF (RES.NE.EXPCT) GO TO BADVAL
+WRITE(CRT,FTXT) 'ASM Q16.16 MULTIPLY WITH BYTE EXTRACTION'
+CNT=0
+RES=0
+EXPCT=221184
+DIRECT
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+CPL
+IF (RES.NE.EXPCT) GO TO BADVAL
+RES=0
+GTIME(INTEGER,T0)
+TQWIDE:
+DIRECT
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        ZAD     /QVA(4),/WREC(8)
+        M       /QVB(4),/WREC(8)
+        ZAD     /WREC(6),/RES(4)
+        SVC     7
+CPL
+CNT=CNT+1
+IF (CNT.LT.NBATCH) GO TO TQWIDE
+GTIME(INTEGER,T1)
+ELAP=T1-T0
+IF (ELAP.LT.0) ELAP=ELAP+864000
+WRITE(CRT,FNUM) 'ELAPSED TENTHS',ELAP
+WRITE(CRT,FNUM) 'FINAL RESULT',RES
+IF (RES.NE.EXPCT) GO TO BADVAL
+WRITE(CRT,FTXT) 'ALL TIMED RESULTS VERIFIED.'
+CALL PGWAIT
+WRITE(CRT,FTXT) 'NEGATIVE Q8.8 ROUNDING CHECK (NOT TIMED).'
+FVA=-385
+FVB=577
+DIRECT
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        D       /FSCALE(4),/PROD(4)
+        ZAD     /PROD(4),/RES(4)
+CPL
+WRITE(CRT,FNUM) 'D QUOTIENT',RES
+DIRECT
+        ZAD     /FVA(4),/PROD(4)
+        M       /FVB(4),/PROD(4)
+        ZAD     /PROD(3),/RES(4)
+CPL
+WRITE(CRT,FNUM) 'BYTE EXTRACTION RESULT',RES
+WRITE(CRT,FTXT) 'EXPECTED IF D TRUNCATES: -867; SHIFT: -868.'
+WRITE(CRT,FTXT) 'MATH32 TEST COMPLETE.'
+CALL PGWAIT
+STOP 0
+BADVAL:
+WRITE(CRT,FNUM) 'EXPECTED RESULT',EXPCT
+WRITE(CRT,FNUM) 'ACTUAL RESULT',RES
+WRITE(CRT,FTXT) 'RESULT CHECK FAILED.'
+STOP 1
+PGWAIT:
+WRITE(CRT,FTXT) 'CAPTURE SCREEN. 1=CONTINUE, 0=STOP.'
+READ(CRT,FIN) PSEL
+IF (STATUS) STOP 1
+IF (PSEL.NE.1) STOP 0
+RETURN
+END

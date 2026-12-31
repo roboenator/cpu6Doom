@@ -1,0 +1,324 @@
+SYSTEM GEOCLP (EXP=D)
+FILE CRT:SYSIPT
+INTEGER CNO,IPTR,IEND,WVAL,GVAL
+INTEGER AXV,AZV,BXV,BZV,KEEPV
+INTEGER AEX,AEZ,BEX,BEZ,EKEEP
+INTEGER FRX,FRZ,HIX,HIZ,DELZ,SCALEV,PROD
+SET CASES:16
+SET CUTZ:257
+SET ZPRZ0:0
+SET ONEV:1
+FORMAT FTXT:C60
+FORMAT FNUM:C32,N10
+ENTRY
+OPEN IO CRT
+WRITE(CRT,FTXT) 'GEOCLP: CAMERA-SPACE NEAR SEGMENT CLIP TEST.'
+CNO=1
+IPTR=0
+IEND=0
+WVAL=0
+DIRECT
+        STK     X,6
+        LDA=    CASETAB
+        STA/    IPTR+2
+        LDA=    CTAG
+        STA/    IEND+2
+        POP     X,6
+CPL
+CLOOP:
+DIRECT
+        STK     X,6
+        LDA/    IPTR+2
+        XAY
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/AXV(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/AZV(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/BXV(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/BZV(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/EKEEP(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/AEX(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/AEZ(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/BEX(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/BEZ(4)
+        XFR     Y,A
+        STA/    IPTR+2
+        POP     X,6
+CPL
+CLIPIT:
+DIRECT
+        STK     X,6
+        C       /AZV(4),/CUTZ(4)
+        BGZ     CAHIDE
+        C       /BZV(4),/CUTZ(4)
+        BGZ     CBHIDE
+        JMP/    CTEST
+CAHIDE EQU *
+        C       /BZV(4),/CUTZ(4)
+        BGZ     CBOTH
+        ZAD     /BXV(4),/FRX(4)
+        ZAD     /BZV(4),/FRZ(4)
+        ZAD     /AXV(4),/HIX(4)
+        ZAD     /AZV(4),/HIZ(4)
+        JMP/    CINTER
+CBOTH EQU *
+        JMP/    CDROP
+CBHIDE EQU *
+        ZAD     /AXV(4),/FRX(4)
+        ZAD     /AZV(4),/FRZ(4)
+        ZAD     /BXV(4),/HIX(4)
+        ZAD     /BZV(4),/HIZ(4)
+CINTER EQU *
+        ZAD     /FRZ(4),/DELZ(4)
+        S       /HIZ(4),/DELZ(4)
+        ZAD     /FRZ(4),/SCALEV(4)
+        S       /CUTZ(4),/SCALEV(4)
+        ZAD     /HIX(4),/PROD(4)
+        S       /FRX(4),/PROD(4)
+        M       /SCALEV+2(2),/PROD(4)
+        D       /DELZ(4),/PROD(4)
+        A       /FRX(4),/PROD(4)
+        C       /AZV(4),/CUTZ(4)
+        BGZ     CPUTA
+        ZAD     /PROD(4),/BXV(4)
+        ZAD     /CUTZ(4),/BZV(4)
+        JMP/    CTEST
+CPUTA EQU *
+        ZAD     /PROD(4),/AXV(4)
+        ZAD     /CUTZ(4),/AZV(4)
+CTEST EQU *
+        C       /AZV(4),/BZV(4)
+        BGZ     CKEEP
+        C       /BZV(4),/AZV(4)
+        BGZ     CKEEP
+        C       /AXV(4),/BXV(4)
+        BGZ     CKEEP
+        C       /BXV(4),/AXV(4)
+        BGZ     CKEEP
+        JMP/    CDROP
+CKEEP EQU *
+        ZAD     /ONEV(4),/KEEPV(4)
+        JMP/    CDONE
+CDROP EQU *
+        ZAD     /ZPRZ0(4),/KEEPV(4)
+        ZAD     /ZPRZ0(4),/AXV(4)
+        ZAD     /ZPRZ0(4),/AZV(4)
+        ZAD     /ZPRZ0(4),/BXV(4)
+        ZAD     /ZPRZ0(4),/BZV(4)
+CDONE EQU *
+        POP     X,6
+CPL
+DIRECT
+        SVC     7
+CPL
+IF (KEEPV.NE.EKEEP) GO TO CBAD
+IF (AXV.NE.AEX) GO TO CBAD
+IF (AZV.NE.AEZ) GO TO CBAD
+IF (BXV.NE.BEX) GO TO CBAD
+IF (BZV.NE.BEZ) GO TO CBAD
+IF (CNO.EQ.CASES) GO TO CFIN
+CNO=CNO+1
+GO TO CLOOP
+CFIN:
+DIRECT
+        ZAD     /CTAG(4),/GVAL(4)
+CPL
+IF (IPTR.NE.IEND) GO TO CTBAD
+IF (GVAL.NE.12345678) GO TO CTBAD
+WRITE(CRT,FNUM) 'CASES VERIFIED',CNO
+WRITE(CRT,FTXT) 'NEAR CLIP TEST COMPLETE.'
+STOP 0
+CBAD:
+WRITE(CRT,FNUM) 'FAILED CASE',CNO
+WRITE(CRT,FNUM) 'ACTUAL KEEP',KEEPV
+WRITE(CRT,FNUM) 'ACTUAL AX',AXV
+WRITE(CRT,FNUM) 'ACTUAL AZ',AZV
+WRITE(CRT,FNUM) 'ACTUAL BX',BXV
+WRITE(CRT,FNUM) 'ACTUAL BZ',BZV
+STOP 1
+CTBAD:
+WRITE(CRT,FTXT) 'CLIP CASE TABLE POINTER OR GUARD BAD.'
+STOP 1
+DIRECT
+CASETAB EQU *
+C01 EQU *
+        DW      X'FE00'
+        DW      X'0200'
+        DW      X'0300'
+        DW      X'0400'
+        DW      X'0001'
+        DW      X'FE00'
+        DW      X'0200'
+        DW      X'0300'
+        DW      X'0400'
+C02 EQU *
+        DW      X'FF9C'
+        DW      X'FED4'
+        DW      X'0064'
+        DW      X'0100'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+C03 EQU *
+        DW      X'FE00'
+        DW      X'FF01'
+        DW      X'0200'
+        DW      X'0301'
+        DW      X'0001'
+        DW      X'0000'
+        DW      X'0101'
+        DW      X'0200'
+        DW      X'0301'
+C04 EQU *
+        DW      X'0200'
+        DW      X'0301'
+        DW      X'FE00'
+        DW      X'FF01'
+        DW      X'0001'
+        DW      X'0200'
+        DW      X'0301'
+        DW      X'0000'
+        DW      X'0101'
+C05 EQU *
+        DW      X'0001'
+        DW      X'0100'
+        DW      X'0009'
+        DW      X'0103'
+        DW      X'0001'
+        DW      X'0004'
+        DW      X'0101'
+        DW      X'0009'
+        DW      X'0103'
+C06 EQU *
+        DW      X'0009'
+        DW      X'0103'
+        DW      X'0001'
+        DW      X'0100'
+        DW      X'0001'
+        DW      X'0009'
+        DW      X'0103'
+        DW      X'0004'
+        DW      X'0101'
+C07 EQU *
+        DW      X'0009'
+        DW      X'0100'
+        DW      X'FFFF'
+        DW      X'0103'
+        DW      X'0001'
+        DW      X'0005'
+        DW      X'0101'
+        DW      X'FFFF'
+        DW      X'0103'
+C08 EQU *
+        DW      X'FFF4'
+        DW      X'0101'
+        DW      X'000C'
+        DW      X'0101'
+        DW      X'0001'
+        DW      X'FFF4'
+        DW      X'0101'
+        DW      X'000C'
+        DW      X'0101'
+C09 EQU *
+        DW      X'FFF4'
+        DW      X'0100'
+        DW      X'000C'
+        DW      X'0100'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+C10 EQU *
+        DW      X'0064'
+        DW      X'0101'
+        DW      X'FF9C'
+        DW      X'0100'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+C11 EQU *
+        DW      X'FFB3'
+        DW      X'0190'
+        DW      X'FFB3'
+        DW      X'0190'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+C12 EQU *
+        DW      X'FFB3'
+        DW      X'0000'
+        DW      X'FFB3'
+        DW      X'0190'
+        DW      X'0001'
+        DW      X'FFB3'
+        DW      X'0101'
+        DW      X'FFB3'
+        DW      X'0190'
+C13 EQU *
+        DW      X'8000'
+        DW      X'8000'
+        DW      X'7FFF'
+        DW      X'7FFF'
+        DW      X'0001'
+        DW      X'0101'
+        DW      X'0101'
+        DW      X'7FFF'
+        DW      X'7FFF'
+C14 EQU *
+        DW      X'7FFF'
+        DW      X'8000'
+        DW      X'8000'
+        DW      X'7FFF'
+        DW      X'0001'
+        DW      X'FEFE'
+        DW      X'0101'
+        DW      X'8000'
+        DW      X'7FFF'
+C15 EQU *
+        DW      X'FF9B'
+        DW      X'00FF'
+        DW      X'FFEC'
+        DW      X'0104'
+        DW      X'0001'
+        DW      X'FFBC'
+        DW      X'0101'
+        DW      X'FFEC'
+        DW      X'0104'
+C16 EQU *
+        DW      X'8000'
+        DW      X'0101'
+        DW      X'7FFF'
+        DW      X'7FFF'
+        DW      X'0001'
+        DW      X'8000'
+        DW      X'0101'
+        DW      X'7FFF'
+        DW      X'7FFF'
+CTAG EQU *
+        DW      X'00BC'
+        DW      X'614E'
+CPL
+END

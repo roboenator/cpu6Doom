@@ -1,0 +1,1414 @@
+; cpu6Doom - The Green Exit
+; Render the starting view and each successful move or turn.
+; CPL owns input, movement and output. DIRECT handles the
+; fixed-width geometry, rasterization and buffer operations.
+; Regenerate with wallserial/build_game2.py.
+SYSTEM GAME2 (EXP=D,LL=240)
+; SYSIPT takes keys and prints status. SYS002 carries graphics
+; records and is normally assigned to the CRT2/MUX2 route.
+FILE CRT:SYSIPT,CLASS=1,SEQ
+FILE TX:SYS002,SEQ,CLASS=1
+; IPTR reads WSCENE. GPTR writes WGEOM and RPTR reads it back.
+; FPTR walks WFRAME, WPTR walks WWIRE, REFPTR walks WREF.
+; Buffer ends are exclusive. DIRECT uses the low 16-bit
+; address at offset +2 of each four-byte CPL INTEGER.
+INTEGER IPTR,IEND,GPTR,GEND,RPTR,REND
+INTEGER FBAS,FEND,WBAS,WEND,FPTR,WPTR
+INTEGER FSTOP,REFPTR,GVAL
+; Geometry scratch holds camera-relative coordinates,
+; rotation products, clipped endpoints and projected X.
+INTEGER CSUM,SDIF,DX,DZ,P1,P2,P3,RX,RZ
+INTEGER AXV,AZV,BXV,BZV,KEEPV,PXA,PXB
+INTEGER FRX,FRZ,HIX,HIZ,DELZ,SCALEV,PROD
+INTEGER WVAL,ILFT,BLFT,COLOR,WNO
+; LPIX/RPIX are projected endpoints. LO/HI delimit slices
+; within the viewport. The Q fields interpolate scaled 1/depth.
+INTEGER LPIX,RPIX,LDEP,RDEP,WSPAN,LO,HI,SLICE
+INTEGER QL,QR,QDIF,QSTEP,QACC,QBASE,QCUR,QOLD
+INTEGER HTMP,HVAL,NLFT,CHUNK,DONE
+INTEGER ACT,EXPECT,VFIELD,VSLICE
+; The scene has twelve walls. The 320-pixel view has 80
+; four-pixel slices. SBATCH bounds clear, draw and pack work.
+SET NWALLS:12
+SET NSLICE:80
+SET SBATCH:8
+; Camera position, heading coefficients and forward offsets
+; are Q8.8 values. One world unit is 256 raw units.
+; CUTZ is the near plane. FOCAL and CENTER are in pixels.
+INTEGER CAMX,CAMZ,COSV,SINV,STEPX,STEPZ
+SET CUTZ:257
+SET FOCAL:160
+SET CENTER:160
+SET QNUM:8388607
+SET HSCL:680
+SET HBIAS:32768
+SET HMAX:255
+SET HBYTE:256
+SET ZPRZ0:0
+SET ONEV:1
+; SIPTR reads raw slice pairs. SDPTR writes Base64 text up
+; to SEND. SGRP counts groups and SPASS selects a triplet.
+INTEGER SIPTR,SDPTR,SEND,SGRP,SLEFT,SPASS,SDATA,STMP
+INTEGER SD0,SD1,SD2,SD3,SCHAR,SCLOW,SPAIR
+; HDG indexes the current heading. NX/NZ hold a tentative
+; move. FRM is zero during preflight and the frame number
+; thereafter. FSENT counts completed PRESENT writes.
+INTEGER KEYV,HDG,NHDG,NX,NZ,FRM,FSENT,VCMP
+INTEGER AOFF,CKZ,CLEG,GWLEFT,GWBATCH
+; Entity state and scratch for projected rectangles and clipped runs.
+INTEGER PCARRY,OID,OREM,OORDER,ODX,ODZ,OSIZE,OBASE
+INTEGER OHPROD,ODPROD,OHCAM,ODCAM,OQ,OL,OT,OW,OH,ORIGHT
+INTEGER OSI,OEND,OSRUN,OSCOUNT,OSOFF,OQW
+SET CXOBJ:1510
+SET CZOBJ:2800
+SET CHEIGHT:384
+SET PXOBJ:1284
+SET PZOBJ:2436
+SET PHEIGHT:144
+; TXHEAD holds the 11-byte command prefix plus a zero byte.
+; TXDATA holds 216 Base64 bytes plus a zero word.
+STRING TXDATA(218)
+STRING TXHEAD(12)
+; READB fills exactly one byte, so a key needs no Enter.
+RECORD KREC(1)
+STRING KBYTE(1)
+ENDREC
+FORMAT FPKT:C11,C216,C4
+FORMAT FSPR:C11,N4,N6,N6,N5,N5,N4,N4
+FORMAT FGFX:C7
+FORMAT FTXT:C60
+FORMAT FNUM:C32,N10
+ENTRYPOINT CRT
+ENTRY
+OPEN IO(CRT)
+IF (STATUS) STOP 1
+WRITE(CRT,FTXT) 'CPU6DOOM: THE GREEN EXIT.'
+CAMX=384
+CAMZ=384
+HDG=0
+FRM=0
+FSENT=0
+PCARRY=0
+; Compare against WREF only when both position and heading
+; match the initial view, including when play returns there.
+FRESET:
+VCMP=0
+IF (CAMX.NE.384) GO TO GANGLE
+IF (CAMZ.NE.384) GO TO GANGLE
+IF (HDG.NE.0) GO TO GANGLE
+VCMP=1
+; Read one eight-byte heading entry and sign-extend its
+; four words into the rotation and movement variables.
+GANGLE:
+AOFF=HDG*8
+REFPTR=0
+REND=0
+DIRECT
+        STK     X,6
+        LDA=    WREF
+        STA/    REFPTR+2
+        LDA=    WRGUAR
+        STA/    REND+2
+        LDA/    AOFF+2
+        LDB=    WANGLE
+        AAB
+        XFR     B,Y
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/COSV(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/SINV(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/STEPX(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/STEPZ(4)
+        POP     X,6
+CPL
+; Zero cursor variables before loading their low words.
+; Precompute cos+sin and sin-cos once per frame.
+IPTR=0
+IEND=0
+GPTR=0
+GEND=0
+RPTR=0
+FBAS=0
+FEND=0
+WBAS=0
+WEND=0
+ILFT=0
+BLFT=0
+NLFT=0
+VFIELD=0
+DIRECT
+        STK     X,6
+        LDA=    WSCENE
+        STA/    IPTR+2
+        LDA=    WSGUAR
+        STA/    IEND+2
+        LDA=    WGEOM
+        STA/    GPTR+2
+        STA/    RPTR+2
+        LDA=    WGGUAR
+        STA/    GEND+2
+        LDA=    WFRAME
+        STA/    FBAS+2
+        LDA=    WFGUAR
+        STA/    FEND+2
+        LDA=    WWIRE
+        STA/    WBAS+2
+        LDA=    WWGUAR
+        STA/    WEND+2
+        ZAD     /COSV+2(2),/CSUM(4)
+        A       /SINV+2(2),/CSUM(4)
+        ZAD     /SINV+2(2),/SDIF(4)
+        S       /COSV+2(2),/SDIF(4)
+        POP     X,6
+CPL
+; Transform up to eight walls per batch. Y walks WSCENE and Z walks
+; WGEOM. Save the cursors and restore X/Y/Z before yielding.
+GWLEFT=NWALLS
+WGEODO:
+GWBATCH=GWLEFT
+IF (GWBATCH.GT.SBATCH) GWBATCH=SBATCH
+DIRECT
+        STK     X,6
+        LDA/    IPTR+2
+        XAY
+        LDA/    GPTR+2
+        XAZ
+        LDA/    GWBATCH+2
+        STA/    BLFT+2
+WSEG EQU *
+        ZAD     /ZPRZ0(4),/KEEPV(4)
+        LDA=    2
+        STA/    ILFT+2
+* Subtract the camera position. Three multiplies rotate X/Z.
+* The upper three product bytes implement the Q8.8 shift.
+* Reject coordinates that cannot fit a signed word.
+RVERT EQU *
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/DX(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/DZ(4)
+        S       /CAMX(4),/DX(4)
+        S       /CAMZ(4),/DZ(4)
+        ZAD     /DX(4),/P1(4)
+        A       /DZ(4),/P1(4)
+        M       /COSV+2(2),/P1(4)
+        ZAD     /P1(4),/P3(4)
+        ZAD     /DZ(4),/P2(4)
+        M       /CSUM+2(2),/P2(4)
+        S       /P2(4),/P1(4)
+        ZAD     /P1(3),/RX(4)
+        ZAD     /DX(4),/P2(4)
+        M       /SDIF+2(2),/P2(4)
+        A       /P2(4),/P3(4)
+        ZAD     /P3(3),/RZ(4)
+        C       /RX(4),/WMIN(4)
+        BGZ     RHIGH
+        C       /WMAX(4),/RX(4)
+        BGZ     RHIGH
+        C       /RZ(4),/WMIN(4)
+        BGZ     RHIGH
+        C       /WMAX(4),/RZ(4)
+        BGZ     RHIGH
+        JMP/    RSTOR
+RHIGH EQU *
+        LDA=    2
+        STA/    KEEPV+2
+RSTOR EQU *
+        LDA/    ILFT+2
+        DCA
+        STA/    ILFT+2
+        LDA/    ILFT+2
+        BZ      RFIN
+        ZAD     /RX(4),/AXV(4)
+        ZAD     /RZ(4),/AZV(4)
+        JMP/    RVERT
+RFIN EQU *
+        ZAD     /RX(4),/BXV(4)
+        ZAD     /RZ(4),/BZV(4)
+        C       /ZPRZ0(4),/KEEPV(4)
+        BGZ     WBADR
+        JMP/    WCLIP
+WBADR EQU *
+        JMP/    WZERO
+* Discard segments wholly behind CUTZ. For a crossing wall,
+* interpolate X at CUTZ and replace the hidden endpoint.
+* CTEST drops segments whose endpoints then coincide.
+WCLIP EQU *
+        C       /AZV(4),/CUTZ(4)
+        BGZ     CAHIDE
+        C       /BZV(4),/CUTZ(4)
+        BGZ     CBHIDE
+        JMP/    CTEST
+CAHIDE EQU *
+        C       /BZV(4),/CUTZ(4)
+        BGZ     CBOTH
+        ZAD     /BXV(4),/FRX(4)
+        ZAD     /BZV(4),/FRZ(4)
+        ZAD     /AXV(4),/HIX(4)
+        ZAD     /AZV(4),/HIZ(4)
+        JMP/    CINTER
+CBOTH EQU *
+        JMP/    CDROP
+CBHIDE EQU *
+        ZAD     /AXV(4),/FRX(4)
+        ZAD     /AZV(4),/FRZ(4)
+        ZAD     /BXV(4),/HIX(4)
+        ZAD     /BZV(4),/HIZ(4)
+CINTER EQU *
+        ZAD     /FRZ(4),/DELZ(4)
+        S       /HIZ(4),/DELZ(4)
+        ZAD     /FRZ(4),/SCALEV(4)
+        S       /CUTZ(4),/SCALEV(4)
+        ZAD     /HIX(4),/PROD(4)
+        S       /FRX(4),/PROD(4)
+        M       /SCALEV+2(2),/PROD(4)
+        D       /DELZ(4),/PROD(4)
+        A       /FRX(4),/PROD(4)
+        C       /AZV(4),/CUTZ(4)
+        BGZ     CPUTA
+        ZAD     /PROD(4),/BXV(4)
+        ZAD     /CUTZ(4),/BZV(4)
+        JMP/    CTEST
+CPUTA EQU *
+        ZAD     /PROD(4),/AXV(4)
+        ZAD     /CUTZ(4),/AZV(4)
+CTEST EQU *
+        C       /AZV(4),/BZV(4)
+        BGZ     CKEEP
+        C       /BZV(4),/AZV(4)
+        BGZ     CKEEP
+        C       /AXV(4),/BXV(4)
+        BGZ     CKEEP
+        C       /BXV(4),/AXV(4)
+        BGZ     CKEEP
+        JMP/    CDROP
+CKEEP EQU *
+        ZAD     /ONEV(4),/KEEPV(4)
+        JMP/    WPROJ
+CDROP EQU *
+        ZAD     /ZPRZ0(4),/KEEPV(4)
+WZERO EQU *
+        ZAD     /ZPRZ0(4),/AXV(4)
+        ZAD     /ZPRZ0(4),/AZV(4)
+        ZAD     /ZPRZ0(4),/BXV(4)
+        ZAD     /ZPRZ0(4),/BZV(4)
+        ZAD     /ZPRZ0(4),/PXA(4)
+        ZAD     /ZPRZ0(4),/PXB(4)
+        JMP/    WSTOR
+* Project each x as CENTER + trunc(FOCAL * x / z).
+* Divide the signed 24-bit product by the 16-bit depth.
+WPROJ EQU *
+        ZAD     /AXV(4),/PROD(4)
+        M       /FOCAL+2(2),/PROD(4)
+        D       /AZV+2(2),/PROD+1(3)
+        ZAD     /PROD+1(3),/PXA(4)
+        A       /CENTER(4),/PXA(4)
+        ZAD     /BXV(4),/PROD(4)
+        M       /FOCAL+2(2),/PROD(4)
+        D       /BZV+2(2),/PROD+1(3)
+        ZAD     /PROD+1(3),/PXB(4)
+        A       /CENTER(4),/PXB(4)
+WSTOR EQU *
+        LDA/    KEEPV+2
+        STA+    Z+
+        LDA/    AZV+2
+        STA+    Z+
+        LDA/    BZV+2
+        STA+    Z+
+        LDA/    PXA+2
+        STA+    Z+
+        LDA/    PXB+2
+        STA+    Z+
+        LDA+    Y+
+        STA+    Z+
+        LDA/    BLFT+2
+        DCA
+        STA/    BLFT+2
+        LDA/    BLFT+2
+        BZ      WBEND
+        JMP/    WSEG
+WBEND EQU *
+        XFR     Y,A
+        STA/    IPTR+2
+        XFR     Z,A
+        STA/    GPTR+2
+        POP     X,6
+CPL
+DIRECT
+        SVC     7
+CPL
+GWLEFT=GWLEFT-GWBATCH
+IF (GWLEFT.GT.0) GO TO WGEODO
+IF (IPTR.NE.IEND) GO TO WPBAD
+IF (GPTR.NE.GEND) GO TO WPBAD
+FPTR=FBAS
+DONE=0
+; Clear reciprocal depth and packed height/material for
+; eight slices at a time. Depth zero means no wall yet.
+WCLR:
+DIRECT
+        STK     X,6
+        LDA/    FPTR+2
+        XAZ
+        LDA/    SBATCH+2
+        STA/    NLFT+2
+WCLOOP EQU *
+        LDA=    0
+        STA+    Z+
+        STA+    Z+
+        LDA/    NLFT+2
+        DCA
+        STA/    NLFT+2
+        LDA/    NLFT+2
+        BNZ     WCLOOP
+        XFR     Z,A
+        STA/    FPTR+2
+        POP     X,6
+CPL
+DIRECT
+        SVC     7
+CPL
+DONE=DONE+SBATCH
+IF (DONE.LT.NSLICE) GO TO WCLR
+IF (FPTR.NE.FEND) GO TO WPBAD
+WNO=1
+; Read one geometry record. Skip rejected and zero-width
+; walls. Sort retained endpoints by screen X with depth.
+WREAD:
+DIRECT
+        STK     X,6
+        LDA/    RPTR+2
+        XAY
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/KEEPV(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/AZV(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/BZV(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/PXA(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/PXB(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/COLOR(4)
+        XFR     Y,A
+        STA/    RPTR+2
+        POP     X,6
+CPL
+IF (KEEPV.EQ.2) GO TO WRBAD
+IF (KEEPV.EQ.0) GO TO WADV
+IF (PXA.EQ.PXB) GO TO WADV
+IF (PXA.LT.PXB) GO TO WAB
+LPIX=PXB
+RPIX=PXA
+LDEP=BZV
+RDEP=AZV
+GO TO WVCLP
+WAB:
+LPIX=PXA
+RPIX=PXB
+LDEP=AZV
+RDEP=BZV
+; Clip coverage to the viewport and derive a half-open
+; slice range. Interpolate from the original endpoints at
+; the center pixel of each slice, x = 4 * slice + 2.
+WVCLP:
+LO=LPIX
+HI=RPIX
+IF (LO.LT.2) LO=2
+IF (HI.GT.319) HI=319
+IF (LO.GE.HI) GO TO WADV
+LO=LO+1
+LO=LO/4
+HI=HI+1
+HI=HI/4
+IF (LO.GE.HI) GO TO WADV
+WSPAN=RPIX-LPIX
+QL=QNUM/LDEP
+QR=QNUM/RDEP
+QDIF=QR-QL
+QSTEP=QDIF*4
+QBASE=QL*WSPAN
+QACC=LO*4
+QACC=QACC+2
+QACC=QACC-LPIX
+QACC=QACC*QDIF
+QACC=QACC+QBASE
+FPTR=LO*4
+FPTR=FPTR+FBAS
+FSTOP=HI*4
+FSTOP=FSTOP+FBAS
+SLICE=LO
+; Visit at most SBATCH slices before yielding. Higher
+; reciprocal depth wins. On a tie, keep the earlier wall.
+WSBAT:
+CHUNK=HI-SLICE
+IF (CHUNK.GT.SBATCH) CHUNK=SBATCH
+DIRECT
+        STK     X,6
+        LDA/    FPTR+2
+        XAZ
+        LDA/    CHUNK+2
+        STA/    NLFT+2
+WRAST EQU *
+        XFR     Z,Y
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/QOLD(4)
+        ZAD     /QACC(4),/QCUR(4)
+        D       /WSPAN(4),/QCUR(4)
+        C       /QOLD(4),/QCUR(4)
+        BGZ     WWIN
+        LDA+    Z+
+        LDA+    Z+
+        JMP/    WPIX
+* Scale winning depth to height, round, and cap at 255.
+* Pack height into the high byte and color into the low.
+WWIN EQU *
+        LDA/    QCUR+2
+        STA+    Z+
+        ZAD     /QCUR(4),/HTMP(4)
+        M       /HSCL+2(2),/HTMP(4)
+        A       /HBIAS(4),/HTMP(4)
+        ZAD     /HTMP(2),/HVAL(4)
+        C       /HMAX(4),/HVAL(4)
+        BGZ     WHCAP
+        JMP/    WHST
+WHCAP EQU *
+        ZAD     /HMAX(4),/HVAL(4)
+WHST EQU *
+        M       /HBYTE+2(2),/HVAL(4)
+        A       /COLOR(4),/HVAL(4)
+        LDA/    HVAL+2
+        STA+    Z+
+WPIX EQU *
+        A       /QSTEP(4),/QACC(4)
+        LDA/    NLFT+2
+        DCA
+        STA/    NLFT+2
+        LDA/    NLFT+2
+        BZ      WREND
+        JMP/    WRAST
+WREND EQU *
+        XFR     Z,A
+        STA/    FPTR+2
+        POP     X,6
+CPL
+DIRECT
+        SVC     7
+CPL
+SLICE=SLICE+CHUNK
+IF (SLICE.LT.HI) GO TO WSBAT
+IF (FPTR.NE.FSTOP) GO TO WPBAD
+WADV:
+IF (WNO.EQ.NWALLS) GO TO WVBEG
+WNO=WNO+1
+GO TO WREAD
+WVBEG:
+IF (RPTR.NE.GEND) GO TO WPBAD
+FPTR=FBAS
+WPTR=WBAS
+DONE=0
+; When VCMP is set, compare both words of each slice and
+; stop at the first mismatch. Copy just the height and
+; material word to WWIRE for transmission on all views.
+WVERIFY:
+DIRECT
+        STK     X,6
+        LDA/    REFPTR+2
+        XAY
+        XFR     Y,X
+        LDA/    FPTR+2
+        XAY
+        LDA/    WPTR+2
+        XAZ
+        LDA/    SBATCH+2
+        STA/    NLFT+2
+WVLOOP EQU *
+        LDA/    VCMP+2
+        BNZ     WVREF
+        LDA+    Y+
+        LDA+    Y+
+        JMP/    WVPUT
+WVREF EQU *
+        LDA=    1
+        STA/    VFIELD+2
+        LDA+    X+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/EXPECT(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/ACT(4)
+        C       /EXPECT(4),/ACT(4)
+        BNZ     WVDONE
+        LDA=    2
+        STA/    VFIELD+2
+        LDA+    X+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/EXPECT(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/ACT(4)
+        C       /EXPECT(4),/ACT(4)
+        BNZ     WVDONE
+        LDA/    ACT+2
+WVPUT EQU *
+        STA+    Z+
+        LDA/    NLFT+2
+        DCA
+        STA/    NLFT+2
+        LDA/    NLFT+2
+        BNZ     WVLOOP
+WVDONE EQU *
+        XFR     X,A
+        STA/    REFPTR+2
+        XFR     Y,A
+        STA/    FPTR+2
+        XFR     Z,A
+        STA/    WPTR+2
+        POP     X,6
+CPL
+DIRECT
+        SVC     7
+CPL
+IF (NLFT.NE.0) GO TO WDIFF
+DONE=DONE+SBATCH
+IF (DONE.LT.NSLICE) GO TO WVERIFY
+IF (VCMP.EQ.0) GO TO WPKCHK
+IF (REFPTR.NE.REND) GO TO WPBAD
+; Check final cursors and sentinel words before encoding.
+; A failed check suppresses the affected frame.
+WPKCHK:
+IF (FPTR.NE.FEND) GO TO WPBAD
+IF (WPTR.NE.WEND) GO TO WPBAD
+DIRECT
+        ZAD     /WSGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+DIRECT
+        ZAD     /WGGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+DIRECT
+        ZAD     /WFGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+DIRECT
+        ZAD     /WFLEAD(4),/GVAL(4)
+CPL
+IF (GVAL.NE.87654321) GO TO WGBAD
+DIRECT
+        ZAD     /WWGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+DIRECT
+        ZAD     /WRGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+DIRECT
+        ZAD     /WAGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+SIPTR=WBAS
+SDPTR=0
+SEND=0
+DIRECT
+        STK     X,6
+        LDA=    TXDATA
+        STA/    SDPTR+2
+        STA/    SEND+2
+        POP     X,6
+CPL
+SEND=SEND+216
+SGRP=1
+; Gather six raw bytes per group. The final group holds
+; four bytes and uses a zero word to complete the buffer.
+SLOAD:
+SLEFT=27-SGRP
+DIRECT
+        STK     X,6
+        LDA/    SIPTR+2
+        XAY
+        LDA+    Y+
+        STA/    SBUF
+        LDA+    Y+
+        STA/    SBUF+2
+        LDA/    SLEFT+2
+        BZ      SPAD
+        LDA+    Y+
+        JMP/    SSTORE
+SPAD EQU *
+        LDA=    0
+SSTORE EQU *
+        STA/    SBUF+4
+        XFR     Y,A
+        STA/    SIPTR+2
+        POP     X,6
+CPL
+SPASS=1
+; Each pass splits a 24-bit triplet into four 6-bit
+; indices. The last pass emits two equals signs.
+SENC:
+DIRECT
+        LDA/    SPASS+2
+        DCA
+        BZ      SFIRST
+        ZAD     /SBUF+3(3),/SDATA(4)
+        JMP/    SRAW
+SFIRST EQU *
+        ZAD     /SBUF(3),/SDATA(4)
+SRAW EQU *
+CPL
+IF (SDATA.LT.0) SDATA=SDATA+16777216
+SD0=SDATA/262144
+STMP=SD0*262144
+SDATA=SDATA-STMP
+SD1=SDATA/4096
+STMP=SD1*4096
+SDATA=SDATA-STMP
+SD2=SDATA/64
+STMP=SD2*64
+SD3=SDATA-STMP
+IF (SLEFT.NE.0) GO TO SCHARS
+IF (SPASS.NE.2) GO TO SCHARS
+SD2=64
+SD3=64
+SCHARS:
+DIRECT
+        STK     X,6
+        LDA/    SDPTR+2
+        XAZ
+        LDA/    SD0+2
+        SLA
+        LDB=    SALPHA
+        AAB
+        XFR     B,X
+        LDA+    X+
+        STA/    SCHAR+2
+        LDA/    SD1+2
+        SLA
+        LDB=    SALPHA
+        AAB
+        XFR     B,X
+        LDA+    X+
+        STA/    SCLOW+2
+        ZAD     /SCHAR+2(2),/SPAIR(4)
+        M       /HBYTE+2(2),/SPAIR(4)
+        A       /SCLOW+2(2),/SPAIR(4)
+        LDA/    SPAIR+2
+        STA+    Z+
+        LDA/    SD2+2
+        SLA
+        LDB=    SALPHA
+        AAB
+        XFR     B,X
+        LDA+    X+
+        STA/    SCHAR+2
+        LDA/    SD3+2
+        SLA
+        LDB=    SALPHA
+        AAB
+        XFR     B,X
+        LDA+    X+
+        STA/    SCLOW+2
+        ZAD     /SCHAR+2(2),/SPAIR(4)
+        M       /HBYTE+2(2),/SPAIR(4)
+        A       /SCLOW+2(2),/SPAIR(4)
+        LDA/    SPAIR+2
+        STA+    Z+
+        XFR     Z,A
+        STA/    SDPTR+2
+        POP     X,6
+CPL
+IF (SPASS.EQ.2) GO TO SADV
+SPASS=2
+GO TO SENC
+SADV:
+DIRECT
+        SVC     7
+CPL
+IF (SLEFT.EQ.0) GO TO SSEND
+SGRP=SGRP+1
+GO TO SLOAD
+; Check both encoder cursors, terminate TXDATA and copy
+; the WALL_FRAME prefix. Preflight also supplies frame one.
+SSEND:
+IF (SIPTR.NE.WEND) GO TO SPBAD
+IF (SDPTR.NE.SEND) GO TO SPBAD
+DIRECT
+        STK     X,6
+        LDA/    SDPTR+2
+        XAZ
+        LDA=    0
+        STA+    Z+
+        LDA=    SPREFIX
+        XAY
+        LDA=    TXHEAD
+        XAZ
+        LDA+    Y+
+        STA+    Z+
+        LDA+    Y+
+        STA+    Z+
+        LDA+    Y+
+        STA+    Z+
+        LDA+    Y+
+        STA+    Z+
+        LDA+    Y+
+        STA+    Z+
+        LDA+    Y+
+        STA+    Z+
+        POP     X,6
+CPL
+IF (FRM.EQ.0) GO TO FOPEN
+; Send the slice payload with ceiling and floor palette
+; indices. PRESENT displays the completed frame at once.
+FSEND:
+WRITE(TX,FPKT) TXHEAD,TXDATA,' 8 0'
+IF (STATUS) GO TO FTXERR
+; Draw the farther object first. The cell hovers above the floor.
+; OQ uses the same reciprocal depth scale as the wall buffer.
+OORDER=(CXOBJ-PXOBJ)*SINV+(CZOBJ-PZOBJ)*COSV
+OID=0
+IF (OORDER.LT.0) OID=1
+OREM=2
+OLOOP:
+IF (OID.EQ.0) GO TO OCRTR
+IF (PCARRY.NE.0) GO TO OMORE
+ODX=PXOBJ-CAMX
+ODZ=PZOBJ-CAMZ
+OSIZE=PHEIGHT
+OBASE=40960
+GO TO OPROJ
+OCRTR:
+ODX=CXOBJ-CAMX
+ODZ=CZOBJ-CAMZ
+OSIZE=CHEIGHT
+OBASE=81920
+OPROJ:
+OHPROD=ODX*COSV-ODZ*SINV
+ODPROD=ODX*SINV+ODZ*COSV
+DIRECT
+* Shift signed Q8.8 products just as in the wall transform.
+        ZAD     /OHPROD(3),/OHCAM(4)
+        ZAD     /ODPROD(3),/ODCAM(4)
+CPL
+IF (ODCAM.LT.CUTZ) GO TO OMORE
+OQ=QNUM/ODCAM
+OH=OSIZE*FOCAL/ODCAM
+OW=OH*3/4
+IF (OW.EQ.0) GO TO OMORE
+OL=CENTER+OHCAM*FOCAL/ODCAM-OW/2
+ORIGHT=OL+OW
+IF (ORIGHT.LE.0) GO TO OMORE
+IF (OL.GE.320) GO TO OMORE
+OT=120+OBASE/ODCAM-OH
+IF (OT.GE.240) GO TO OMORE
+OSI=0
+IF (OL.GE.0) OSI=OL/4
+OEND=NSLICE
+IF (ORIGHT.LT.320) OEND=(ORIGHT+3)/4
+; A run covers consecutive slices whose walls are farther away.
+; Use the first word in each four-byte WFRAME entry.
+OSRUN=NSLICE
+OSCOUNT=0
+OSCAN:
+IF (OSI.GE.OEND) GO TO OSDONE
+OSOFF=OSI*4
+DIRECT
+        STK     X,6
+        LDA/    OSOFF+2
+        LDB=    WFRAME
+        AAB
+        XFR     B,Y
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/OQW(4)
+        POP     X,6
+CPL
+IF (OQ.LE.OQW) GO TO OSHIDE
+IF (OSRUN.EQ.NSLICE) OSRUN=OSI
+GO TO OSADV
+OSHIDE:
+IF (OSRUN.EQ.NSLICE) GO TO OSADV
+WRITE(TX,FSPR) 'SPRITE_SPAN',OID,OL,OT,OW,OH,OSRUN,OSI
+IF (STATUS) GO TO FTXERR
+OSRUN=NSLICE
+OSADV:
+OSI=OSI+1
+OSCOUNT=OSCOUNT+1
+IF (OSCOUNT.LT.SBATCH) GO TO OSCAN
+OSCOUNT=0
+DIRECT
+        SVC     7
+CPL
+GO TO OSCAN
+OSDONE:
+IF (OSRUN.EQ.NSLICE) GO TO OMORE
+WRITE(TX,FSPR) 'SPRITE_SPAN',OID,OL,OT,OW,OH,OSRUN,OSI
+IF (STATUS) GO TO FTXERR
+OMORE:
+DIRECT
+        SVC     7
+CPL
+OID=1-OID
+OREM=OREM-1
+IF (OREM.GT.0) GO TO OLOOP
+WRITE(TX,FGFX) 'PRESENT'
+IF (STATUS) GO TO FTXERR
+FSENT=FSENT+1
+IF (CAMZ.GE.2752) GO TO GWIN
+; Wait on CRT0 after each presented frame. Clear the high
+; bit of the sign-extended key before comparing ASCII.
+; Ignore keys outside the movement and quit controls.
+FPROM:
+READB(CRT,KREC)
+IF (STATUS) GO TO FRDERR
+DIRECT
+        ZAD     /KBYTE(1),/KEYV(4)
+CPL
+IF (KEYV.LT.0) KEYV=KEYV+128
+IF (KEYV.EQ.48) GO TO FEXIT
+IF (KEYV.EQ.52) GO TO FTURN
+IF (KEYV.EQ.54) GO TO FTURN
+IF (KEYV.EQ.56) GO TO FMOVE
+IF (KEYV.EQ.50) GO TO FMOVE
+GO TO FPROM
+; Turn in 45-degree increments. Wrap the table index at
+; both ends so the heading covers a full circle.
+FTURN:
+NHDG=HDG-1
+IF (KEYV.EQ.54) NHDG=HDG+1
+IF (NHDG.LT.0) NHDG=7
+IF (NHDG.GT.7) NHDG=0
+HDG=NHDG
+GO TO FNEXT
+; Propose a step along or against the current heading.
+; Sweep X at the old Z first, then sweep Z at the new X.
+; Commit both coordinates only after both checks succeed.
+FMOVE:
+NX=CAMX+STEPX
+NZ=CAMZ+STEPZ
+IF (KEYV.EQ.50) NX=CAMX-STEPX
+IF (KEYV.EQ.50) NZ=CAMZ-STEPZ
+CKZ=CAMZ
+CLEG=0
+; Apply player clearance at the walls. Near the join,
+; require X to fit both rooms within the narrowed opening.
+; The maximum Z step cannot jump across the join band.
+; Test X at the old Z, then test the new Z at the new X.
+; Within a radius of a join both bays must admit the player.
+GCHECK:
+IF (CKZ.LT.64) GO TO GBLOCK
+IF (CKZ.GT.3008) GO TO GBLOCK
+IF (CKZ.LT.960) GO TO GBAY0
+IF (CKZ.GT.1088) GO TO GSEAM0
+IF (NX.LT.704) GO TO GBLOCK
+GBAY0:
+IF (NX.LT.64) GO TO GBLOCK
+IF (NX.GT.960) GO TO GBLOCK
+GO TO GLEG
+GSEAM0:
+IF (CKZ.LT.1984) GO TO GBAY1
+IF (CKZ.GT.2112) GO TO GSEAM1
+IF (NX.LT.1216) GO TO GBLOCK
+GBAY1:
+IF (NX.LT.704) GO TO GBLOCK
+IF (NX.GT.1728) GO TO GBLOCK
+GO TO GLEG
+GSEAM1:
+IF (NX.LT.1216) GO TO GBLOCK
+IF (NX.GT.2240) GO TO GBLOCK
+GO TO GLEG
+GLEG:
+IF (CLEG.NE.0) GO TO GCOMMIT
+CLEG=1
+CKZ=NZ
+GO TO GCHECK
+GCOMMIT:
+CAMX=NX
+CAMZ=NZ
+; Collect once on an accepted move. This also suppresses the sprite.
+IF (PCARRY.NE.0) GO TO FNEXT
+IF (CAMX.LT.1204) GO TO FNEXT
+IF (CAMX.GT.1364) GO TO FNEXT
+IF (CAMZ.LT.2356) GO TO FNEXT
+IF (CAMZ.GT.2516) GO TO FNEXT
+PCARRY=1
+WRITE(CRT,FTXT) 'PICKUP COLLECTED.'
+FNEXT:
+FRM=FSENT+1
+GO TO FRESET
+GBLOCK:
+WRITE(CRT,FTXT) 'WALL BLOCKED.'
+GO TO FPROM
+; The send loop reaches here after presenting the view
+; inside the exit band. Quit and win share device cleanup.
+GWIN:
+WRITE(CRT,FTXT) 'EXIT REACHED. LEVEL COMPLETE.'
+GO TO FEXIT
+FEXIT:
+CLOSE TX
+IF (STATUS) GO TO FTXBAD
+WRITE(CRT,FNUM) 'FRAMES SENT',FSENT
+CLOSE CRT
+IF (STATUS) STOP 1
+STOP 0
+FOPEN:
+WRITE(CRT,FNUM) 'PREFLIGHT SLICES VERIFIED',DONE
+WRITE(CRT,FTXT) '4=LEFT 6=RIGHT 8=FORWARD 2=BACKWARD 0=QUIT.'
+WRITE(CRT,FTXT) 'REACH THE GREEN EXIT WALL.'
+OPEN OUTPUT TX
+IF (STATUS) GO TO FTXBAD
+WRITE(TX,FGFX) 'GFX ON'
+IF (STATUS) GO TO FTXERR
+FRM=1
+GO TO FSEND
+FRDERR:
+CLOSE TX
+WRITE(CRT,FTXT) 'CRT INPUT ERROR.'
+WRITE(CRT,FNUM) 'FRAMES SENT',FSENT
+CLOSE CRT
+STOP 1
+FTXERR:
+CLOSE TX
+FTXBAD:
+WRITE(CRT,FTXT) 'SYS002 I/O ERROR. CHECK DEVICE ASSIGNMENT.'
+WRITE(CRT,FNUM) 'FRAMES SENT',FSENT
+CLOSE CRT
+STOP 1
+SPBAD:
+WRITE(CRT,FTXT) 'WALL SERIAL ENCODING CURSOR BAD.'
+GO TO FABORT
+WDIFF:
+VSLICE=DONE+SBATCH
+VSLICE=VSLICE-NLFT
+VSLICE=VSLICE+1
+WRITE(CRT,FNUM) 'FAILED SLICE',VSLICE
+WRITE(CRT,FNUM) 'FIELD (1=DEPTH, 2=WIRE PAIR)',VFIELD
+WRITE(CRT,FNUM) 'ACTUAL WORD',ACT
+WRITE(CRT,FNUM) 'EXPECTED WORD',EXPECT
+GO TO FABORT
+WPBAD:
+WRITE(CRT,FTXT) 'WALL VIEWPORT CURSOR BAD.'
+GO TO FABORT
+WRBAD:
+WRITE(CRT,FNUM) 'WALL OUT OF RANGE',WNO
+GO TO FABORT
+WGBAD:
+WRITE(CRT,FTXT) 'WALL VIEWPORT BUFFER OR TABLE GUARD BAD.'
+GO TO FABORT
+; Report the failed frame. During preflight SYS002 has
+; not opened yet. Close CRT on all render failure paths.
+FABORT:
+WRITE(CRT,FNUM) 'FAILED FRAME (0=PREFLIGHT)',FRM
+WRITE(CRT,FNUM) 'FRAMES SENT',FSENT
+IF (FRM.EQ.0) GO TO GFAIL
+CLOSE TX
+GFAIL:
+CLOSE CRT
+STOP 1
+DIRECT
+* Four-byte signed limits for rotated coordinates.
+WMIN EQU *
+        DW      X'FFFF'
+        DW      X'8000'
+WMAX EQU *
+        DW      X'0000'
+        DW      X'7FFF'
+* Map perimeter. Twelve records of signed words in order
+* X1, Z1, X2, Z2, material. Each word is big-endian.
+* Material uses a palette nibble above a shade nibble.
+* Three offset bays join at Z = 1024 and 2048 raw.
+* The far green wall uses AF hex. Update the collision
+* bounds and the perimeter are generated from the bays.
+WSCENE EQU *
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0400'
+        DW      X'0000'
+        DW      X'007F'
+        DW      X'0400'
+        DW      X'0000'
+        DW      X'0400'
+        DW      X'0400'
+        DW      X'003F'
+        DW      X'0400'
+        DW      X'0400'
+        DW      X'0700'
+        DW      X'0400'
+        DW      X'006F'
+        DW      X'0700'
+        DW      X'0400'
+        DW      X'0700'
+        DW      X'0800'
+        DW      X'001F'
+        DW      X'0700'
+        DW      X'0800'
+        DW      X'0900'
+        DW      X'0800'
+        DW      X'006F'
+        DW      X'0900'
+        DW      X'0800'
+        DW      X'0900'
+        DW      X'0C00'
+        DW      X'007F'
+        DW      X'0900'
+        DW      X'0C00'
+        DW      X'0480'
+        DW      X'0C00'
+        DW      X'00AF'
+        DW      X'0480'
+        DW      X'0C00'
+        DW      X'0480'
+        DW      X'0800'
+        DW      X'005F'
+        DW      X'0480'
+        DW      X'0800'
+        DW      X'0280'
+        DW      X'0800'
+        DW      X'006F'
+        DW      X'0280'
+        DW      X'0800'
+        DW      X'0280'
+        DW      X'0400'
+        DW      X'003F'
+        DW      X'0280'
+        DW      X'0400'
+        DW      X'0000'
+        DW      X'0400'
+        DW      X'006F'
+        DW      X'0000'
+        DW      X'0400'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'001F'
+* Guard labels mark the ends of buffers and tables.
+* WPKCHK checks their four-byte sentinel values.
+WSGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+* Twelve six-word records. In order, each holds keep flag,
+* Z1, Z2, projected X1, projected X2, and material.
+* Keep is 0 for culled, 1 for retained, or 2 for overflow.
+WGEOM EQU *
+        DB      0,144
+WGGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+WFLEAD EQU *
+        DW      X'0539'
+        DW      X'7FB1'
+* 80 entries of four bytes each. The first word holds
+* reciprocal depth. The second holds height and material.
+WFRAME EQU *
+        DB      0,160
+        DB      0,160
+WFGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+* 80 height/material byte pairs in left-to-right order.
+* Each pair represents a four-pixel slice on the display.
+WWIRE EQU *
+        DB      0,160
+WWGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+* Expected WFRAME at spawn, built by the reference model.
+* Both words per slice are used for preflight comparison.
+WREF EQU *
+        DW      X'5447'
+        DW      X'E01F'
+        DW      X'5225'
+        DW      X'DA1F'
+        DW      X'5003'
+        DW      X'D51F'
+        DW      X'4DE0'
+        DW      X'CF1F'
+        DW      X'4BBE'
+        DW      X'C91F'
+        DW      X'499B'
+        DW      X'C41F'
+        DW      X'4779'
+        DW      X'BE1F'
+        DW      X'4557'
+        DW      X'B81F'
+        DW      X'4334'
+        DW      X'B31F'
+        DW      X'4112'
+        DW      X'AD1F'
+        DW      X'3EF0'
+        DW      X'A71F'
+        DW      X'3CCD'
+        DW      X'A21F'
+        DW      X'3AAB'
+        DW      X'9C1F'
+        DW      X'3888'
+        DW      X'961F'
+        DW      X'3666'
+        DW      X'901F'
+        DW      X'3444'
+        DW      X'8B1F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'3333'
+        DW      X'886F'
+        DW      X'13B1'
+        DW      X'346F'
+        DW      X'13B1'
+        DW      X'346F'
+        DW      X'0C30'
+        DW      X'20AF'
+        DW      X'0C30'
+        DW      X'20AF'
+        DW      X'0C30'
+        DW      X'20AF'
+        DW      X'0C30'
+        DW      X'20AF'
+        DW      X'0C30'
+        DW      X'20AF'
+        DW      X'0C30'
+        DW      X'20AF'
+        DW      X'0C30'
+        DW      X'20AF'
+        DW      X'0C30'
+        DW      X'20AF'
+        DW      X'0C30'
+        DW      X'20AF'
+        DW      X'0C30'
+        DW      X'20AF'
+        DW      X'0C30'
+        DW      X'207F'
+        DW      X'0C9D'
+        DW      X'227F'
+        DW      X'0D0B'
+        DW      X'237F'
+        DW      X'0D79'
+        DW      X'247F'
+        DW      X'0DE7'
+        DW      X'257F'
+        DW      X'0E54'
+        DW      X'267F'
+        DW      X'1420'
+        DW      X'351F'
+        DW      X'14B5'
+        DW      X'371F'
+        DW      X'1549'
+        DW      X'391F'
+        DW      X'15DE'
+        DW      X'3A1F'
+        DW      X'1673'
+        DW      X'3C1F'
+        DW      X'1707'
+        DW      X'3D1F'
+WRGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+* Encoder workspace for two consecutive three-byte groups.
+SBUF EQU *
+        DB      0,6
+* Base64 lookup stores one ASCII byte in each word.
+* Index 64 is the equals sign used for padding.
+SALPHA EQU *
+        DW      X'0041'
+        DW      X'0042'
+        DW      X'0043'
+        DW      X'0044'
+        DW      X'0045'
+        DW      X'0046'
+        DW      X'0047'
+        DW      X'0048'
+        DW      X'0049'
+        DW      X'004A'
+        DW      X'004B'
+        DW      X'004C'
+        DW      X'004D'
+        DW      X'004E'
+        DW      X'004F'
+        DW      X'0050'
+        DW      X'0051'
+        DW      X'0052'
+        DW      X'0053'
+        DW      X'0054'
+        DW      X'0055'
+        DW      X'0056'
+        DW      X'0057'
+        DW      X'0058'
+        DW      X'0059'
+        DW      X'005A'
+        DW      X'0061'
+        DW      X'0062'
+        DW      X'0063'
+        DW      X'0064'
+        DW      X'0065'
+        DW      X'0066'
+        DW      X'0067'
+        DW      X'0068'
+        DW      X'0069'
+        DW      X'006A'
+        DW      X'006B'
+        DW      X'006C'
+        DW      X'006D'
+        DW      X'006E'
+        DW      X'006F'
+        DW      X'0070'
+        DW      X'0071'
+        DW      X'0072'
+        DW      X'0073'
+        DW      X'0074'
+        DW      X'0075'
+        DW      X'0076'
+        DW      X'0077'
+        DW      X'0078'
+        DW      X'0079'
+        DW      X'007A'
+        DW      X'0030'
+        DW      X'0031'
+        DW      X'0032'
+        DW      X'0033'
+        DW      X'0034'
+        DW      X'0035'
+        DW      X'0036'
+        DW      X'0037'
+        DW      X'0038'
+        DW      X'0039'
+        DW      X'002B'
+        DW      X'002F'
+        DW      X'003D'
+SPREFIX EQU *
+        DW      X'5741'
+        DW      X'4C4C'
+        DW      X'5F46'
+        DW      X'5241'
+        DW      X'4D45'
+        DW      X'2000'
+* Eight Q8.8 records of four signed words each. In order
+* they hold cosine, sine, forward delta X, forward delta Z.
+* Heading zero faces +Z. The index increases to the right.
+WANGLE EQU *
+        DW      X'0100'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0080'
+        DW      X'00B5'
+        DW      X'00B5'
+        DW      X'005A'
+        DW      X'005A'
+        DW      X'0000'
+        DW      X'0100'
+        DW      X'0080'
+        DW      X'0000'
+        DW      X'FF4B'
+        DW      X'00B5'
+        DW      X'005A'
+        DW      X'FFA6'
+        DW      X'FF00'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'FF80'
+        DW      X'FF4B'
+        DW      X'FF4B'
+        DW      X'FFA6'
+        DW      X'FFA6'
+        DW      X'0000'
+        DW      X'FF00'
+        DW      X'FF80'
+        DW      X'0000'
+        DW      X'00B5'
+        DW      X'FF4B'
+        DW      X'FFA6'
+        DW      X'005A'
+WAGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+CPL
+END

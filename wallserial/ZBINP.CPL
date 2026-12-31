@@ -1,0 +1,82 @@
+; Verify the SYS002 path with NUL, line controls and high-bit bytes.
+; Assign SYS002 to the graphics port and capture on the PC before use.
+SYSTEM BINP (EXP=D,LL=240)
+FILE CRT:SYSIPT,CLASS=1,SEQ
+FILE TX:SYS002,SEQ,CLASS=1
+RECORD DREC(32)
+STRING BDATA(31)
+ENDREC
+FORMAT FTXT:C52
+FORMAT FMARK:C9
+SET BCNT:16
+INTEGER BLEFT
+ENTRYPOINT CRT
+ENTRY
+OPEN IO(CRT)
+IF (STATUS) STOP 1
+WRITE(CRT,FTXT) 'BINARY PROBE ON SYS002. CAPTURE THE RAW BYTES.'
+BLEFT=BCNT
+DIRECT
+        STK     X,6
+        LDA=    BVALUES
+        XAY
+        LDA=    BDATA
+        XAZ
+BCOPY EQU *
+        LDA+    Y+
+        STA+    Z+
+        LDA/    BLEFT+2
+        DCA
+        STA/    BLEFT+2
+        LDA/    BLEFT+2
+        BNZ     BCOPY
+        POP     X,6
+CPL
+; Report each blocking operation on the separate console first.
+WRITE(CRT,FTXT) 'SYS002 OPENING.'
+OPEN OUTPUT TX
+IF (STATUS) GO TO BOPEN
+WRITE(CRT,FTXT) 'SYS002 WRITING BEGIN MARKER.'
+WRITE(TX,FMARK) 'BINPBEGIN'
+IF (STATUS) GO TO BFAIL
+WRITE(CRT,FTXT) 'SYS002 WRITING 32 RAW BYTES.'
+WRITEB(TX,DREC)
+IF (STATUS) GO TO BFAIL
+WRITE(CRT,FTXT) 'SYS002 WRITING END MARKER.'
+WRITE(TX,FMARK) 'BINPENDED'
+IF (STATUS) GO TO BFAIL
+WRITE(CRT,FTXT) 'SYS002 CLOSING.'
+CLOSE TX
+IF (STATUS) GO TO BOPEN
+WRITE(CRT,FTXT) 'SYS002 BINARY PROBE SENT. CHECK THE RAW CAPTURE.'
+CLOSE CRT
+IF (STATUS) STOP 1
+STOP 0
+BFAIL:
+WRITE(CRT,FTXT) 'SYS002 WRITE FAILED. CLOSING.'
+CLOSE TX
+BOPEN:
+WRITE(CRT,FTXT) 'SYS002 PROBE FAILED. CHECK THE ASSIGNMENT.'
+CLOSE CRT
+STOP 1
+DIRECT
+* The second half repeats the first with bit 7 set.
+BVALUES EQU *
+        DW      X'0001'
+        DW      X'0710'
+        DW      X'1113'
+        DW      X'1B1F'
+        DW      X'207E'
+        DW      X'7F0A'
+        DW      X'0D40'
+        DW      X'5541'
+        DW      X'8081'
+        DW      X'8790'
+        DW      X'9193'
+        DW      X'9B9F'
+        DW      X'A0FE'
+        DW      X'FF8A'
+        DW      X'8DC0'
+        DW      X'D5C1'
+CPL
+END

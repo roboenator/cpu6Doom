@@ -1,0 +1,1014 @@
+SYSTEM GEOOPT (EXP=D)
+FILE CRT:SYSIPT
+INTEGER SEL,NV,NFRM,NOPS,ANGSEL,GMODE
+INTEGER NBAT,BLEN,SSTEP,FRM,BATCH,SMOKE,ILFT,NCHK
+INTEGER T0,T1,ELAP,PSEL,IPTR,OPTR,CPTR,RPTR
+INTEGER IBAS,OBAS,EXIP,EXOP,NBYI,NBYO,GVAL,RVAL
+INTEGER WX,WZ,DX,DZ,RX,RZ,PX,VIS
+INTEGER P1,P2,P3,COSV,SINV,CSUM,SDIF
+INTEGER ECOS,ESIN,SX8,SZ8,EXX,EXZ,EXSPX,EXV
+INTEGER CFX,CFZ,CFP,CFV,BADFLG
+SET CAMX:256
+SET CAMZ:512
+SET ANGOFF:8
+SET NEARP:256
+SET FOCAL:160
+SET CENTER:160
+FORMAT FTXT:C60
+FORMAT FNUM:C32,N10
+FORMAT FIN:N1
+ENTRY
+OPEN IO CRT
+WRITE(CRT,FTXT) 'GEOOPT: EXACT GEOMETRY OPTIMIZATION TEST.'
+WRITE(CRT,FTXT) 'VERTICES: 1=32, 2=64, 3=128, 0=EXIT.'
+READ(CRT,FIN) SEL
+IF (STATUS) STOP 1
+IF (SEL.EQ.0) STOP 0
+IF (SEL.LT.1) STOP 1
+IF (SEL.GT.3) STOP 1
+NV=32
+IF (SEL.EQ.2) NV=64
+IF (SEL.EQ.3) NV=128
+WRITE(CRT,FTXT) 'FRAMES: 1=20, 2=100, 0=EXIT.'
+READ(CRT,FIN) SEL
+IF (STATUS) STOP 1
+IF (SEL.EQ.0) STOP 0
+IF (SEL.LT.1) STOP 1
+IF (SEL.GT.2) STOP 1
+NFRM=20
+IF (SEL.EQ.2) NFRM=100
+WRITE(CRT,FTXT) 'ANGLE: 1=45 DEG, 2=22.5 DEG, 0=EXIT.'
+READ(CRT,FIN) ANGSEL
+IF (STATUS) STOP 1
+IF (ANGSEL.EQ.0) STOP 0
+IF (ANGSEL.LT.1) STOP 1
+IF (ANGSEL.GT.2) STOP 1
+NOPS=NV*NFRM
+NCHK=NV/8
+NBYI=NV*4
+NBYO=NV*8
+WRITE(CRT,FNUM) 'VERTICES PER FRAME',NV
+WRITE(CRT,FNUM) 'FRAMES PER TEST',NFRM
+WRITE(CRT,FNUM) 'VERTICES PER TEST',NOPS
+WRITE(CRT,FTXT) 'CHECKSUMS AND EXACT WORD MATCH REQUIRED.'
+IF (ANGSEL.EQ.2) GO TO ANG22
+ANGOFF=8
+ECOS=181
+ESIN=181
+SX8=-91
+SZ8=-1539
+IF (NV.EQ.32) GO TO A1N32
+IF (NV.EQ.64) GO TO A1N64
+GO TO A1N128
+ANG22:
+ANGOFF=4
+ECOS=237
+ESIN=98
+SX8=-675
+SZ8=-1389
+IF (NV.EQ.32) GO TO A2N32
+IF (NV.EQ.64) GO TO A2N64
+GO TO A2N128
+A1N32:
+EXX=-14734
+EXZ=14949
+EXSPX=1061
+EXV=19
+GO TO GINIT
+A1N64:
+EXX=-30917
+EXZ=31346
+EXSPX=2225
+EXV=39
+GO TO GINIT
+A1N128:
+EXX=-67626
+EXZ=68486
+EXSPX=4438
+EXV=79
+GO TO GINIT
+A2N32:
+EXX=-7891
+EXZ=19487
+EXSPX=3242
+EXV=18
+GO TO GINIT
+A2N64:
+EXX=-16566
+EXZ=40870
+EXSPX=6763
+EXV=38
+GO TO GINIT
+A2N128:
+EXX=-36268
+EXZ=89324
+EXSPX=13443
+EXV=78
+GO TO GINIT
+GINIT:
+COSV=0
+SINV=0
+WX=0
+WZ=0
+VIS=0
+IPTR=0
+OPTR=0
+IBAS=0
+OBAS=0
+CPTR=0
+RPTR=0
+EXIP=0
+EXOP=0
+ILFT=0
+GVAL=0
+RVAL=0
+WRITE(CRT,FTXT) 'CHECKING INPUT TABLE AND RAW OUTPUT GUARDS.'
+DIRECT
+        STK     X,6
+        LDA=    TRIGTAB
+        LDB/    ANGOFF+2
+        AAB
+        XFR     B,Y
+        LDA+    Y+
+        STA/    COSV+2
+        LDA+    Y+
+        STA/    SINV+2
+        LDA=    VERTS
+        STA/    IBAS+2
+        XAY
+        LDA+    Y+
+        STA/    WX+2
+        LDA+    Y+
+        STA/    WZ+2
+        ZAD     /WX+2(2),/RX(4)
+        ZAD     /WZ+2(2),/RZ(4)
+        LDA=    VOUT
+        STA/    OBAS+2
+        XAZ
+        LDA=    1234
+        STA+    Z+
+        LDA=    2345
+        STA+    Z+
+        LDA/    VOUT
+        STA/    WX+2
+        LDA/    VOUT+2
+        STA/    WZ+2
+        ZAD     /VGUARD(4),/GVAL(4)
+        ZAD     /RFGUAR(4),/RVAL(4)
+        POP     X,6
+CPL
+IF (GVAL.NE.12345678) GO TO BADGRD
+IF (RVAL.NE.12345678) GO TO BADGRD
+IF (COSV.NE.ECOS) GO TO BADIDX
+IF (SINV.NE.ESIN) GO TO BADIDX
+IF (RX.NE.-512) GO TO BADIDX
+IF (RZ.NE.2048) GO TO BADIDX
+IF (WX.NE.1234) GO TO BADIDX
+IF (WZ.NE.2345) GO TO BADIDX
+WRITE(CRT,FTXT) 'INPUT TABLE AND OUTPUT GUARDS VERIFIED.'
+GTIME(INTEGER,T0)
+GTIME(INTEGER,T1)
+WRITE(CRT,FTXT) 'CLOCK SERVICE VERIFIED.'
+WRITE(CRT,FTXT) 'CAPTURE SCREEN. 1=CONTINUE, 0=STOP.'
+READ(CRT,FIN) PSEL
+IF (STATUS) STOP 1
+IF (PSEL.NE.1) STOP 0
+GMODE=1
+PASSLO:
+BLEN=8
+IF (GMODE.EQ.1) WRITE(CRT,FTXT) 'PASS 1: FOUR M, RELOAD POINTERS'
+IF (GMODE.EQ.2) WRITE(CRT,FTXT) 'PASS 2: FOUR M, LIVE Y/Z'
+IF (GMODE.EQ.3) WRITE(CRT,FTXT) 'PASS 3: THREE M, LIVE Y/Z'
+IF (GMODE.EQ.4) WRITE(CRT,FTXT) 'PASS 4: THREE M, 32 VERTICES PER BATCH'
+IF (GMODE.EQ.5) WRITE(CRT,FTXT) 'PASS 5: THREE M, 64 VERTICES PER BATCH'
+IF (GMODE.EQ.4) BLEN=32
+IF (GMODE.EQ.5) BLEN=64
+NBAT=NV/BLEN
+WRITE(CRT,FNUM) 'VERTICES PER BATCH',BLEN
+WRITE(CRT,FNUM) 'SVC 7 CALLS PER FRAME',NBAT
+IF (GMODE.NE.2) GO TO PREFLT
+WRITE(CRT,FTXT) 'CHECKING Y/Z ACROSS NATIVE MATH.'
+DIRECT
+        STK     X,6
+        LDA=    VERTS
+        XAY
+        LDA=    VOUT
+        XAZ
+        ZAD     /CAMX(4),/P1(4)
+        S       /CAMZ(4),/P1(4)
+        M       /COSV+2(2),/P1(4)
+        ZAD     /P1(3),/P2(4)
+        A       /CAMZ(4),/P2(4)
+        C       /NEARP(4),/P2(4)
+        D       /CAMZ(4),/P2(4)
+        XFR     Y,A
+        STA/    EXIP+2
+        XFR     Z,A
+        STA/    EXOP+2
+        POP     X,6
+CPL
+IF (EXIP.NE.IBAS) GO TO BADREG
+IF (EXOP.NE.OBAS) GO TO BADREG
+WRITE(CRT,FTXT) 'LIVE Y/Z REGISTER CHECK VERIFIED.'
+PREFLT:
+WRITE(CRT,FTXT) 'CHECKING FIRST 8 VERTICES BEFORE TIMING.'
+SMOKE=1
+SSTEP=8
+FRM=0
+GO TO FRLOOP
+TIMEST:
+SMOKE=0
+SSTEP=BLEN
+FRM=0
+GTIME(INTEGER,T0)
+FRLOOP:
+DIRECT
+        STK     X,6
+        LDA=    TRIGTAB
+        LDB/    ANGOFF+2
+        AAB
+        XFR     B,Y
+        LDA+    Y+
+        STA/    COSV+2
+        LDA+    Y+
+        STA/    SINV+2
+        LDA=    VERTS
+        STA/    IPTR+2
+        LDA=    VOUT
+        STA/    OPTR+2
+        POP     X,6
+CPL
+IF (GMODE.LT.3) GO TO FREADY
+DIRECT
+        STK     X,6
+        ZAD     /COSV+2(2),/CSUM(4)
+        A       /SINV+2(2),/CSUM(4)
+        ZAD     /SINV+2(2),/SDIF(4)
+        S       /COSV+2(2),/SDIF(4)
+        POP     X,6
+CPL
+FREADY:
+BATCH=0
+BATLOP:
+IF (GMODE.EQ.1) GO TO BASBAT
+IF (GMODE.EQ.2) GO TO LIVBAT
+GO TO TRIBAT
+BASBAT:
+DIRECT
+        STK     X,6
+        LDA/    SSTEP+2
+        STA/    ILFT+2
+BVERT EQU *
+        LDA/    IPTR+2
+        XAY
+        LDA+    Y+
+        STA/    WX+2
+        LDA+    Y+
+        STA/    WZ+2
+        XFR     Y,A
+        STA/    IPTR+2
+        ZAD     /WX+2(2),/RX(4)
+        ZAD     /WZ+2(2),/RZ(4)
+        CLA
+        STA/    PX
+        STA/    PX+2
+        LDA=    1
+        STA/    VIS+2
+        ZAD     /RX(4),/DX(4)
+        S       /CAMX(4),/DX(4)
+        ZAD     /RZ(4),/DZ(4)
+        S       /CAMZ(4),/DZ(4)
+        ZAD     /DX+2(2),/P1(4)
+        M       /COSV+2(2),/P1(4)
+        ZAD     /DZ+2(2),/P2(4)
+        M       /SINV+2(2),/P2(4)
+        S       /P2(4),/P1(4)
+        ZAD     /P1(3),/RX(4)
+        ZAD     /DX+2(2),/P1(4)
+        M       /SINV+2(2),/P1(4)
+        ZAD     /DZ+2(2),/P2(4)
+        M       /COSV+2(2),/P2(4)
+        A       /P2(4),/P1(4)
+        ZAD     /P1(3),/RZ(4)
+        C       /NEARP(4),/RZ(4)
+        BGZ     BPROJ
+        CLA
+        STA/    VIS+2
+        JMP/    BSTOR
+BPROJ EQU *
+        ZAD     /RX(4),/PX(4)
+        M       /FOCAL+2(2),/PX(4)
+        D       /RZ(4),/PX(4)
+        A       /CENTER(4),/PX(4)
+BSTOR EQU *
+        LDA/    OPTR+2
+        XAZ
+        LDA/    RX+2
+        STA+    Z+
+        LDA/    RZ+2
+        STA+    Z+
+        LDA/    PX+2
+        STA+    Z+
+        LDA/    VIS+2
+        STA+    Z+
+        XFR     Z,A
+        STA/    OPTR+2
+        LDA/    ILFT+2
+        DCA
+        STA/    ILFT+2
+        LDA/    ILFT+2
+        BZ      BEND
+        JMP/    BVERT
+BEND EQU *
+        POP     X,6
+CPL
+GO TO YLDNOW
+LIVBAT:
+DIRECT
+        STK     X,6
+        LDA/    SSTEP+2
+        STA/    ILFT+2
+        LDA/    IPTR+2
+        XAY
+        LDA/    OPTR+2
+        XAZ
+LVERT EQU *
+        LDA+    Y+
+        STA/    WX+2
+        LDA+    Y+
+        STA/    WZ+2
+        ZAD     /WX+2(2),/RX(4)
+        ZAD     /WZ+2(2),/RZ(4)
+        CLA
+        STA/    PX
+        STA/    PX+2
+        LDA=    1
+        STA/    VIS+2
+        ZAD     /RX(4),/DX(4)
+        S       /CAMX(4),/DX(4)
+        ZAD     /RZ(4),/DZ(4)
+        S       /CAMZ(4),/DZ(4)
+        ZAD     /DX+2(2),/P1(4)
+        M       /COSV+2(2),/P1(4)
+        ZAD     /DZ+2(2),/P2(4)
+        M       /SINV+2(2),/P2(4)
+        S       /P2(4),/P1(4)
+        ZAD     /P1(3),/RX(4)
+        ZAD     /DX+2(2),/P1(4)
+        M       /SINV+2(2),/P1(4)
+        ZAD     /DZ+2(2),/P2(4)
+        M       /COSV+2(2),/P2(4)
+        A       /P2(4),/P1(4)
+        ZAD     /P1(3),/RZ(4)
+        C       /NEARP(4),/RZ(4)
+        BGZ     LPROJ
+        CLA
+        STA/    VIS+2
+        JMP/    LSTOR
+LPROJ EQU *
+        ZAD     /RX(4),/PX(4)
+        M       /FOCAL+2(2),/PX(4)
+        D       /RZ(4),/PX(4)
+        A       /CENTER(4),/PX(4)
+LSTOR EQU *
+        LDA/    RX+2
+        STA+    Z+
+        LDA/    RZ+2
+        STA+    Z+
+        LDA/    PX+2
+        STA+    Z+
+        LDA/    VIS+2
+        STA+    Z+
+        LDA/    ILFT+2
+        DCA
+        STA/    ILFT+2
+        LDA/    ILFT+2
+        BZ      LEND
+        JMP/    LVERT
+LEND EQU *
+        XFR     Y,A
+        STA/    IPTR+2
+        XFR     Z,A
+        STA/    OPTR+2
+        POP     X,6
+CPL
+GO TO YLDNOW
+TRIBAT:
+DIRECT
+        STK     X,6
+        LDA/    SSTEP+2
+        STA/    ILFT+2
+        LDA/    IPTR+2
+        XAY
+        LDA/    OPTR+2
+        XAZ
+TVERT EQU *
+        LDA+    Y+
+        STA/    WX+2
+        LDA+    Y+
+        STA/    WZ+2
+        ZAD     /WX+2(2),/RX(4)
+        ZAD     /WZ+2(2),/RZ(4)
+        CLA
+        STA/    PX
+        STA/    PX+2
+        LDA=    1
+        STA/    VIS+2
+        ZAD     /RX(4),/DX(4)
+        S       /CAMX(4),/DX(4)
+        ZAD     /RZ(4),/DZ(4)
+        S       /CAMZ(4),/DZ(4)
+        ZAD     /DX+2(2),/P1(4)
+        A       /DZ+2(2),/P1(4)
+        M       /COSV+2(2),/P1(4)
+        ZAD     /P1(4),/P3(4)
+        ZAD     /DZ+2(2),/P2(4)
+        M       /CSUM+2(2),/P2(4)
+        S       /P2(4),/P1(4)
+        ZAD     /P1(3),/RX(4)
+        ZAD     /DX+2(2),/P2(4)
+        M       /SDIF+2(2),/P2(4)
+        A       /P2(4),/P3(4)
+        ZAD     /P3(3),/RZ(4)
+        C       /NEARP(4),/RZ(4)
+        BGZ     TPROJ
+        CLA
+        STA/    VIS+2
+        JMP/    TSTOR
+TPROJ EQU *
+        ZAD     /RX(4),/PX(4)
+        M       /FOCAL+2(2),/PX(4)
+        D       /RZ(4),/PX(4)
+        A       /CENTER(4),/PX(4)
+TSTOR EQU *
+        LDA/    RX+2
+        STA+    Z+
+        LDA/    RZ+2
+        STA+    Z+
+        LDA/    PX+2
+        STA+    Z+
+        LDA/    VIS+2
+        STA+    Z+
+        LDA/    ILFT+2
+        DCA
+        STA/    ILFT+2
+        LDA/    ILFT+2
+        BZ      TEND
+        JMP/    TVERT
+TEND EQU *
+        XFR     Y,A
+        STA/    IPTR+2
+        XFR     Z,A
+        STA/    OPTR+2
+        POP     X,6
+CPL
+GO TO YLDNOW
+YLDNOW:
+DIRECT
+        SVC     7
+CPL
+IF (SMOKE.EQ.1) GO TO SMKCHK
+BATCH=BATCH+1
+IF (BATCH.LT.NBAT) GO TO BATLOP
+FRM=FRM+1
+IF (FRM.LT.NFRM) GO TO FRLOOP
+GTIME(INTEGER,T1)
+ELAP=T1-T0
+IF (ELAP.LT.0) ELAP=ELAP+864000
+WRITE(CRT,FNUM) 'ELAPSED TENTHS',ELAP
+EXIP=IBAS+NBYI
+EXOP=OBAS+NBYO
+IF (IPTR.NE.EXIP) GO TO BADPTR
+IF (OPTR.NE.EXOP) GO TO BADPTR
+CFX=0
+CFZ=0
+CFP=0
+CFV=0
+BADFLG=0
+DIRECT
+        STK     X,6
+        LDA=    VOUT
+        STA/    CPTR+2
+        LDA=    VREF
+        STA/    RPTR+2
+        ZAD     /VGUARD(4),/GVAL(4)
+        ZAD     /RFGUAR(4),/RVAL(4)
+        POP     X,6
+CPL
+IF (GVAL.NE.12345678) GO TO BADGRD
+IF (RVAL.NE.12345678) GO TO BADGRD
+BATCH=0
+CHKLOP:
+DIRECT
+        STK     X,6
+        LDA=    8
+        STA/    ILFT+2
+CKVERT EQU *
+        LDA/    CPTR+2
+        XAY
+        LDA+    Y+
+        STA/    RX+2
+        LDA+    Y+
+        STA/    RZ+2
+        LDA+    Y+
+        STA/    PX+2
+        LDA+    Y+
+        STA/    VIS+2
+        XFR     Y,A
+        STA/    CPTR+2
+        A       /RX+2(2),/CFX(4)
+        A       /RZ+2(2),/CFZ(4)
+        A       /PX+2(2),/CFP(4)
+        A       /VIS+2(2),/CFV(4)
+        LDA/    RPTR+2
+        XAZ
+        LDA/    GMODE+2
+        DCA
+        BZ      CKCOPY
+        LDA+    Z+
+        LDB/    RX+2
+        SAB
+        BNZ     CKFAIL
+        LDA+    Z+
+        LDB/    RZ+2
+        SAB
+        BNZ     CKFAIL
+        LDA+    Z+
+        LDB/    PX+2
+        SAB
+        BNZ     CKFAIL
+        LDA+    Z+
+        LDB/    VIS+2
+        SAB
+        BNZ     CKFAIL
+        JMP/    CKNEXT
+CKCOPY EQU *
+        LDA/    RX+2
+        STA+    Z+
+        LDA/    RZ+2
+        STA+    Z+
+        LDA/    PX+2
+        STA+    Z+
+        LDA/    VIS+2
+        STA+    Z+
+CKNEXT EQU *
+        XFR     Z,A
+        STA/    RPTR+2
+        LDA/    ILFT+2
+        DCA
+        STA/    ILFT+2
+        LDA/    ILFT+2
+        BZ      CKEND
+        JMP/    CKVERT
+CKFAIL EQU *
+        LDA=    1
+        STA/    BADFLG+2
+CKEND EQU *
+        POP     X,6
+CPL
+IF (BADFLG.NE.0) GO TO BADREF
+DIRECT
+        SVC     7
+CPL
+BATCH=BATCH+1
+IF (BATCH.LT.NCHK) GO TO CHKLOP
+WRITE(CRT,FNUM) 'SUM OF X WORDS',CFX
+WRITE(CRT,FNUM) 'SUM OF Z WORDS',CFZ
+WRITE(CRT,FNUM) 'SUM OF PROJECTED X WORDS',CFP
+WRITE(CRT,FNUM) 'NEAR ACCEPTED LAST FRAME',CFV
+DIRECT
+        STK     X,6
+        ZAD     /VGUARD(4),/GVAL(4)
+        ZAD     /RFGUAR(4),/RVAL(4)
+        POP     X,6
+CPL
+IF (GVAL.NE.12345678) GO TO BADGRD
+IF (RVAL.NE.12345678) GO TO BADGRD
+IF (CFX.NE.EXX) GO TO BADSUM
+IF (CFZ.NE.EXZ) GO TO BADSUM
+IF (CFP.NE.EXSPX) GO TO BADSUM
+IF (CFV.NE.EXV) GO TO BADSUM
+WRITE(CRT,FTXT) 'ALL FOUR OUTPUT CHECKSUMS VERIFIED.'
+IF (GMODE.EQ.1) WRITE(CRT,FTXT) 'BASELINE OUTPUT BUFFER SAVED.'
+IF (GMODE.NE.1) WRITE(CRT,FTXT) 'ALL OUTPUT WORDS MATCH BASELINE EXACTLY.'
+IF (GMODE.EQ.5) GO TO GDONE
+IF (GMODE.NE.4) GO TO NEXTP
+IF (NV.EQ.32) GO TO GDONE
+NEXTP:
+WRITE(CRT,FTXT) 'CAPTURE SCREEN. 1=CONTINUE, 0=STOP.'
+READ(CRT,FIN) PSEL
+IF (STATUS) STOP 1
+IF (PSEL.NE.1) STOP 0
+GMODE=GMODE+1
+GO TO PASSLO
+GDONE:
+WRITE(CRT,FTXT) 'GEOMETRY OPTIMIZATION TEST COMPLETE.'
+WRITE(CRT,FTXT) 'CAPTURE SCREEN. 1=CONTINUE, 0=STOP.'
+READ(CRT,FIN) PSEL
+STOP 0
+SMKCHK:
+EXIP=0
+EXOP=0
+DIRECT
+        STK     X,6
+        LDA=    VERTS+32
+        STA/    EXIP+2
+        LDA=    VOUT+64
+        STA/    EXOP+2
+        ZAD     /VOUT+56(2),/RX(4)
+        ZAD     /VOUT+58(2),/RZ(4)
+        ZAD     /VOUT+60(2),/PX(4)
+        ZAD     /VOUT+62(2),/VIS(4)
+        ZAD     /VGUARD(4),/GVAL(4)
+        ZAD     /RFGUAR(4),/RVAL(4)
+        POP     X,6
+CPL
+IF (IPTR.NE.EXIP) GO TO BADPTR
+IF (OPTR.NE.EXOP) GO TO BADPTR
+IF (RX.NE.SX8) GO TO BADBAT
+IF (RZ.NE.SZ8) GO TO BADBAT
+IF (PX.NE.0) GO TO BADBAT
+IF (VIS.NE.0) GO TO BADBAT
+IF (GVAL.NE.12345678) GO TO BADGRD
+IF (RVAL.NE.12345678) GO TO BADGRD
+WRITE(CRT,FTXT) 'FIRST 8 VERTICES AND SVC 7 VERIFIED.'
+GO TO TIMEST
+BADREG:
+WRITE(CRT,FTXT) 'Y/Z CHANGED ACROSS NATIVE MATH. STOPPING.'
+WRITE(CRT,FNUM) 'ACTUAL Y',EXIP
+WRITE(CRT,FNUM) 'EXPECTED Y',IBAS
+WRITE(CRT,FNUM) 'ACTUAL Z',EXOP
+WRITE(CRT,FNUM) 'EXPECTED Z',OBAS
+STOP 1
+BADPTR:
+WRITE(CRT,FTXT) 'INPUT OR OUTPUT POINTER CHECK FAILED.'
+WRITE(CRT,FNUM) 'INPUT POINTER',IPTR
+WRITE(CRT,FNUM) 'EXPECTED INPUT POINTER',EXIP
+WRITE(CRT,FNUM) 'OUTPUT POINTER',OPTR
+WRITE(CRT,FNUM) 'EXPECTED OUTPUT POINTER',EXOP
+STOP 1
+BADBAT:
+WRITE(CRT,FTXT) 'FIRST BATCH OUTPUT CHECK FAILED.'
+WRITE(CRT,FNUM) 'LAST X',RX
+WRITE(CRT,FNUM) 'EXPECTED X',SX8
+WRITE(CRT,FNUM) 'LAST Z',RZ
+WRITE(CRT,FNUM) 'EXPECTED Z',SZ8
+WRITE(CRT,FNUM) 'LAST PROJECTED X',PX
+WRITE(CRT,FNUM) 'LAST NEAR FLAG',VIS
+STOP 1
+BADIDX:
+WRITE(CRT,FTXT) 'INPUT TABLE OR RAW OUTPUT CHECK FAILED.'
+WRITE(CRT,FNUM) 'COSINE',COSV
+WRITE(CRT,FNUM) 'EXPECTED COSINE',ECOS
+WRITE(CRT,FNUM) 'SINE',SINV
+WRITE(CRT,FNUM) 'EXPECTED SINE',ESIN
+WRITE(CRT,FNUM) 'FIRST X',RX
+WRITE(CRT,FNUM) 'FIRST Z',RZ
+WRITE(CRT,FNUM) 'STORE WORD 1',WX
+WRITE(CRT,FNUM) 'STORE WORD 2',WZ
+STOP 1
+BADGRD:
+WRITE(CRT,FTXT) 'OUTPUT OR REFERENCE GUARD CHANGED.'
+WRITE(CRT,FNUM) 'OUTPUT GUARD',GVAL
+WRITE(CRT,FNUM) 'REFERENCE GUARD',RVAL
+WRITE(CRT,FTXT) 'EXPECTED BOTH: 12345678.'
+STOP 1
+BADSUM:
+WRITE(CRT,FTXT) 'CHECKSUM FAILURE. EXPECTED VALUES:'
+WRITE(CRT,FNUM) 'SUM X',EXX
+WRITE(CRT,FNUM) 'SUM Z',EXZ
+WRITE(CRT,FNUM) 'SUM SCREEN X',EXSPX
+WRITE(CRT,FNUM) 'NEAR ACCEPTED',EXV
+STOP 1
+BADREF:
+WRITE(CRT,FTXT) 'OUTPUT WORD DOES NOT MATCH BASELINE.'
+WRITE(CRT,FNUM) 'CHECK BATCH (ZERO BASED)',BATCH
+WRITE(CRT,FNUM) 'VERTICES LEFT IN CHECK BATCH',ILFT
+WRITE(CRT,FNUM) 'OPTIMIZED X (LOW WORD)',RX
+WRITE(CRT,FNUM) 'OPTIMIZED Z (LOW WORD)',RZ
+WRITE(CRT,FNUM) 'OPTIMIZED PX (LOW WORD)',PX
+WRITE(CRT,FNUM) 'OPTIMIZED NEAR FLAG',VIS
+STOP 1
+DIRECT
+TRIGTAB EQU *
+        DW      X'0100'
+        DW      X'0000'
+        DW      X'00ED'
+        DW      X'0062'
+        DW      X'00B5'
+        DW      X'00B5'
+        DW      X'0062'
+        DW      X'00ED'
+        DW      X'0000'
+        DW      X'0100'
+        DW      X'FF9E'
+        DW      X'00ED'
+        DW      X'FF4B'
+        DW      X'00B5'
+        DW      X'FF13'
+        DW      X'0062'
+        DW      X'FF00'
+        DW      X'0000'
+        DW      X'FF13'
+        DW      X'FF9E'
+        DW      X'FF4B'
+        DW      X'FF4B'
+        DW      X'FF9E'
+        DW      X'FF13'
+        DW      X'0000'
+        DW      X'FF00'
+        DW      X'0062'
+        DW      X'FF13'
+        DW      X'00B5'
+        DW      X'FF4B'
+        DW      X'00ED'
+        DW      X'FF9E'
+VERTS EQU *
+        DW      X'FE00'
+        DW      X'0800'
+        DW      X'0300'
+        DW      X'0800'
+        DW      X'0800'
+        DW      X'0340'
+        DW      X'0180'
+        DW      X'FD00'
+        DW      X'FA00'
+        DW      X'0380'
+        DW      X'0400'
+        DW      X'1000'
+        DW      X'01AB'
+        DW      X'02C0'
+        DW      X'FC80'
+        DW      X'FE00'
+        DW      X'FE20'
+        DW      X'0800'
+        DW      X'0320'
+        DW      X'0800'
+        DW      X'0820'
+        DW      X'0340'
+        DW      X'01A0'
+        DW      X'FD00'
+        DW      X'FA20'
+        DW      X'0380'
+        DW      X'0420'
+        DW      X'1000'
+        DW      X'01CB'
+        DW      X'02C0'
+        DW      X'FCA0'
+        DW      X'FE00'
+        DW      X'FE40'
+        DW      X'0800'
+        DW      X'0340'
+        DW      X'0800'
+        DW      X'0840'
+        DW      X'0340'
+        DW      X'01C0'
+        DW      X'FD00'
+        DW      X'FA40'
+        DW      X'0380'
+        DW      X'0440'
+        DW      X'1000'
+        DW      X'01EB'
+        DW      X'02C0'
+        DW      X'FCC0'
+        DW      X'FE00'
+        DW      X'FE60'
+        DW      X'0800'
+        DW      X'0360'
+        DW      X'0800'
+        DW      X'0860'
+        DW      X'0340'
+        DW      X'01E0'
+        DW      X'FD00'
+        DW      X'FA60'
+        DW      X'0380'
+        DW      X'0460'
+        DW      X'1000'
+        DW      X'020B'
+        DW      X'02C0'
+        DW      X'FCE0'
+        DW      X'FE00'
+        DW      X'FE00'
+        DW      X'0840'
+        DW      X'0300'
+        DW      X'0840'
+        DW      X'0800'
+        DW      X'0380'
+        DW      X'0180'
+        DW      X'FD40'
+        DW      X'FA00'
+        DW      X'03C0'
+        DW      X'0400'
+        DW      X'1040'
+        DW      X'01AB'
+        DW      X'0300'
+        DW      X'FC80'
+        DW      X'FE40'
+        DW      X'FE20'
+        DW      X'0840'
+        DW      X'0320'
+        DW      X'0840'
+        DW      X'0820'
+        DW      X'0380'
+        DW      X'01A0'
+        DW      X'FD40'
+        DW      X'FA20'
+        DW      X'03C0'
+        DW      X'0420'
+        DW      X'1040'
+        DW      X'01CB'
+        DW      X'0300'
+        DW      X'FCA0'
+        DW      X'FE40'
+        DW      X'FE40'
+        DW      X'0840'
+        DW      X'0340'
+        DW      X'0840'
+        DW      X'0840'
+        DW      X'0380'
+        DW      X'01C0'
+        DW      X'FD40'
+        DW      X'FA40'
+        DW      X'03C0'
+        DW      X'0440'
+        DW      X'1040'
+        DW      X'01EB'
+        DW      X'0300'
+        DW      X'FCC0'
+        DW      X'FE40'
+        DW      X'FE60'
+        DW      X'0840'
+        DW      X'0360'
+        DW      X'0840'
+        DW      X'0860'
+        DW      X'0380'
+        DW      X'01E0'
+        DW      X'FD40'
+        DW      X'FA60'
+        DW      X'03C0'
+        DW      X'0460'
+        DW      X'1040'
+        DW      X'020B'
+        DW      X'0300'
+        DW      X'FCE0'
+        DW      X'FE40'
+        DW      X'FE00'
+        DW      X'0880'
+        DW      X'0300'
+        DW      X'0880'
+        DW      X'0800'
+        DW      X'03C0'
+        DW      X'0180'
+        DW      X'FD80'
+        DW      X'FA00'
+        DW      X'0400'
+        DW      X'0400'
+        DW      X'1080'
+        DW      X'01AB'
+        DW      X'0340'
+        DW      X'FC80'
+        DW      X'FE80'
+        DW      X'FE20'
+        DW      X'0880'
+        DW      X'0320'
+        DW      X'0880'
+        DW      X'0820'
+        DW      X'03C0'
+        DW      X'01A0'
+        DW      X'FD80'
+        DW      X'FA20'
+        DW      X'0400'
+        DW      X'0420'
+        DW      X'1080'
+        DW      X'01CB'
+        DW      X'0340'
+        DW      X'FCA0'
+        DW      X'FE80'
+        DW      X'FE40'
+        DW      X'0880'
+        DW      X'0340'
+        DW      X'0880'
+        DW      X'0840'
+        DW      X'03C0'
+        DW      X'01C0'
+        DW      X'FD80'
+        DW      X'FA40'
+        DW      X'0400'
+        DW      X'0440'
+        DW      X'1080'
+        DW      X'01EB'
+        DW      X'0340'
+        DW      X'FCC0'
+        DW      X'FE80'
+        DW      X'FE60'
+        DW      X'0880'
+        DW      X'0360'
+        DW      X'0880'
+        DW      X'0860'
+        DW      X'03C0'
+        DW      X'01E0'
+        DW      X'FD80'
+        DW      X'FA60'
+        DW      X'0400'
+        DW      X'0460'
+        DW      X'1080'
+        DW      X'020B'
+        DW      X'0340'
+        DW      X'FCE0'
+        DW      X'FE80'
+        DW      X'FE00'
+        DW      X'08C0'
+        DW      X'0300'
+        DW      X'08C0'
+        DW      X'0800'
+        DW      X'0400'
+        DW      X'0180'
+        DW      X'FDC0'
+        DW      X'FA00'
+        DW      X'0440'
+        DW      X'0400'
+        DW      X'10C0'
+        DW      X'01AB'
+        DW      X'0380'
+        DW      X'FC80'
+        DW      X'FEC0'
+        DW      X'FE20'
+        DW      X'08C0'
+        DW      X'0320'
+        DW      X'08C0'
+        DW      X'0820'
+        DW      X'0400'
+        DW      X'01A0'
+        DW      X'FDC0'
+        DW      X'FA20'
+        DW      X'0440'
+        DW      X'0420'
+        DW      X'10C0'
+        DW      X'01CB'
+        DW      X'0380'
+        DW      X'FCA0'
+        DW      X'FEC0'
+        DW      X'FE40'
+        DW      X'08C0'
+        DW      X'0340'
+        DW      X'08C0'
+        DW      X'0840'
+        DW      X'0400'
+        DW      X'01C0'
+        DW      X'FDC0'
+        DW      X'FA40'
+        DW      X'0440'
+        DW      X'0440'
+        DW      X'10C0'
+        DW      X'01EB'
+        DW      X'0380'
+        DW      X'FCC0'
+        DW      X'FEC0'
+        DW      X'FE60'
+        DW      X'08C0'
+        DW      X'0360'
+        DW      X'08C0'
+        DW      X'0860'
+        DW      X'0400'
+        DW      X'01E0'
+        DW      X'FDC0'
+        DW      X'FA60'
+        DW      X'0440'
+        DW      X'0460'
+        DW      X'10C0'
+        DW      X'020B'
+        DW      X'0380'
+        DW      X'FCE0'
+        DW      X'FEC0'
+VOUT EQU *
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,24
+VGUARD EQU *
+        DW      X'00BC'
+        DW      X'614E'
+VREF EQU *
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,100
+        DB      0,24
+RFGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+CPL
+END

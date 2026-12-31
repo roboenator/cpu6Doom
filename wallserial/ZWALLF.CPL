@@ -1,0 +1,1074 @@
+SYSTEM WALLF (EXP=D,LL=240)
+FILE CRT:SYSIPT
+FILE TX:SYS002,SEQ,CLASS=1
+INTEGER IPTR,IEND,GPTR,GEND,RPTR,REND
+INTEGER FBAS,FEND,WBAS,WEND,FPTR,WPTR
+INTEGER FSTOP,REFPTR,GVAL
+INTEGER CSUM,SDIF,DX,DZ,P1,P2,P3,RX,RZ
+INTEGER AXV,AZV,BXV,BZV,KEEPV,PXA,PXB
+INTEGER FRX,FRZ,HIX,HIZ,DELZ,SCALEV,PROD
+INTEGER WVAL,ILFT,BLFT,COLOR,WNO
+INTEGER LPIX,RPIX,LDEP,RDEP,WSPAN,LO,HI,SLICE
+INTEGER QL,QR,QDIF,QSTEP,QACC,QBASE,QCUR,QOLD
+INTEGER HTMP,HVAL,NLFT,CHUNK,DONE
+INTEGER ACT,EXPECT,VFIELD,VSLICE
+SET NWALLS:8
+SET NSLICE:80
+SET SBATCH:8
+SET CAMX:256
+SET CAMZ:512
+SET COSV:237
+SET SINV:98
+SET CUTZ:257
+SET FOCAL:160
+SET CENTER:160
+SET QNUM:8388607
+SET HSCL:680
+SET HBIAS:32768
+SET HMAX:255
+SET HBYTE:256
+SET ZPRZ0:0
+SET ONEV:1
+INTEGER SIPTR,SDPTR,SEND,SGRP,SLEFT,SPASS,SDATA,STMP
+INTEGER SD0,SD1,SD2,SD3,SCHAR,SCLOW,SPAIR
+INTEGER FSEL,NFRM,FRM,FSENT,GTOT,VTOT,ETOT,STOT
+INTEGER T0,TG,TV,TE,TS,TBEG,TDEL,ELAP,FRATE
+STRING TXDATA(218)
+STRING TXHEAD(12)
+FORMAT FPKT:C11,C216,C4
+FORMAT FGFX:C7
+FORMAT FIN:N1
+FORMAT FTXT:C60
+FORMAT FNUM:C32,N10
+ENTRY
+OPEN IO CRT
+WRITE(CRT,FTXT) 'WALLF: NATIVE GRAPHICS FRAME LOOP BENCHMARK.'
+WRITE(CRT,FTXT) 'SYS002 MUST BE ASSIGNED TO THE GRAPHICS DEVICE.'
+WRITE(CRT,FTXT) '1=ONE FRAME, 2=20 FRAMES, 3=LOOP 20 FRAMES, 0=EXIT.'
+READ(CRT,FIN) FSEL
+IF (STATUS) STOP 1
+IF (FSEL.EQ.0) STOP 0
+NFRM=20
+IF (FSEL.EQ.1) NFRM=1
+IF (FSEL.LT.1) STOP 1
+IF (FSEL.GT.3) STOP 1
+FRM=0
+FSENT=0
+FSTART:
+IF (FRM.EQ.0) GO TO FRESET
+GTIME(INTEGER,T0)
+IF (FRM.EQ.1) TBEG=T0
+FRESET:
+IPTR=0
+IEND=0
+GPTR=0
+GEND=0
+RPTR=0
+REFPTR=0
+REND=0
+FBAS=0
+FEND=0
+WBAS=0
+WEND=0
+ILFT=0
+BLFT=0
+NLFT=0
+VFIELD=0
+DIRECT
+        STK     X,6
+        LDA=    WSCENE
+        STA/    IPTR+2
+        LDA=    WSGUAR
+        STA/    IEND+2
+        LDA=    WGEOM
+        STA/    GPTR+2
+        STA/    RPTR+2
+        LDA=    WGGUAR
+        STA/    GEND+2
+        LDA=    WFRAME
+        STA/    FBAS+2
+        LDA=    WFGUAR
+        STA/    FEND+2
+        LDA=    WWIRE
+        STA/    WBAS+2
+        LDA=    WWGUAR
+        STA/    WEND+2
+        LDA=    WREF
+        STA/    REFPTR+2
+        LDA=    WRGUAR
+        STA/    REND+2
+        ZAD     /COSV+2(2),/CSUM(4)
+        A       /SINV+2(2),/CSUM(4)
+        ZAD     /SINV+2(2),/SDIF(4)
+        S       /COSV+2(2),/SDIF(4)
+        POP     X,6
+CPL
+WGEODO:
+DIRECT
+        STK     X,6
+        LDA/    IPTR+2
+        XAY
+        LDA/    GPTR+2
+        XAZ
+        LDA/    NWALLS+2
+        STA/    BLFT+2
+WSEG EQU *
+        ZAD     /ZPRZ0(4),/KEEPV(4)
+        LDA=    2
+        STA/    ILFT+2
+RVERT EQU *
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/DX(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/DZ(4)
+        S       /CAMX(4),/DX(4)
+        S       /CAMZ(4),/DZ(4)
+        ZAD     /DX(4),/P1(4)
+        A       /DZ(4),/P1(4)
+        M       /COSV+2(2),/P1(4)
+        ZAD     /P1(4),/P3(4)
+        ZAD     /DZ(4),/P2(4)
+        M       /CSUM+2(2),/P2(4)
+        S       /P2(4),/P1(4)
+        ZAD     /P1(3),/RX(4)
+        ZAD     /DX(4),/P2(4)
+        M       /SDIF+2(2),/P2(4)
+        A       /P2(4),/P3(4)
+        ZAD     /P3(3),/RZ(4)
+        C       /RX(4),/WMIN(4)
+        BGZ     RHIGH
+        C       /WMAX(4),/RX(4)
+        BGZ     RHIGH
+        C       /RZ(4),/WMIN(4)
+        BGZ     RHIGH
+        C       /WMAX(4),/RZ(4)
+        BGZ     RHIGH
+        JMP/    RSTOR
+RHIGH EQU *
+        LDA=    2
+        STA/    KEEPV+2
+RSTOR EQU *
+        LDA/    ILFT+2
+        DCA
+        STA/    ILFT+2
+        LDA/    ILFT+2
+        BZ      RFIN
+        ZAD     /RX(4),/AXV(4)
+        ZAD     /RZ(4),/AZV(4)
+        JMP/    RVERT
+RFIN EQU *
+        ZAD     /RX(4),/BXV(4)
+        ZAD     /RZ(4),/BZV(4)
+        C       /ZPRZ0(4),/KEEPV(4)
+        BGZ     WBADR
+        JMP/    WCLIP
+WBADR EQU *
+        JMP/    WZERO
+WCLIP EQU *
+        C       /AZV(4),/CUTZ(4)
+        BGZ     CAHIDE
+        C       /BZV(4),/CUTZ(4)
+        BGZ     CBHIDE
+        JMP/    CTEST
+CAHIDE EQU *
+        C       /BZV(4),/CUTZ(4)
+        BGZ     CBOTH
+        ZAD     /BXV(4),/FRX(4)
+        ZAD     /BZV(4),/FRZ(4)
+        ZAD     /AXV(4),/HIX(4)
+        ZAD     /AZV(4),/HIZ(4)
+        JMP/    CINTER
+CBOTH EQU *
+        JMP/    CDROP
+CBHIDE EQU *
+        ZAD     /AXV(4),/FRX(4)
+        ZAD     /AZV(4),/FRZ(4)
+        ZAD     /BXV(4),/HIX(4)
+        ZAD     /BZV(4),/HIZ(4)
+CINTER EQU *
+        ZAD     /FRZ(4),/DELZ(4)
+        S       /HIZ(4),/DELZ(4)
+        ZAD     /FRZ(4),/SCALEV(4)
+        S       /CUTZ(4),/SCALEV(4)
+        ZAD     /HIX(4),/PROD(4)
+        S       /FRX(4),/PROD(4)
+        M       /SCALEV+2(2),/PROD(4)
+        D       /DELZ(4),/PROD(4)
+        A       /FRX(4),/PROD(4)
+        C       /AZV(4),/CUTZ(4)
+        BGZ     CPUTA
+        ZAD     /PROD(4),/BXV(4)
+        ZAD     /CUTZ(4),/BZV(4)
+        JMP/    CTEST
+CPUTA EQU *
+        ZAD     /PROD(4),/AXV(4)
+        ZAD     /CUTZ(4),/AZV(4)
+CTEST EQU *
+        C       /AZV(4),/BZV(4)
+        BGZ     CKEEP
+        C       /BZV(4),/AZV(4)
+        BGZ     CKEEP
+        C       /AXV(4),/BXV(4)
+        BGZ     CKEEP
+        C       /BXV(4),/AXV(4)
+        BGZ     CKEEP
+        JMP/    CDROP
+CKEEP EQU *
+        ZAD     /ONEV(4),/KEEPV(4)
+        JMP/    WPROJ
+CDROP EQU *
+        ZAD     /ZPRZ0(4),/KEEPV(4)
+WZERO EQU *
+        ZAD     /ZPRZ0(4),/AXV(4)
+        ZAD     /ZPRZ0(4),/AZV(4)
+        ZAD     /ZPRZ0(4),/BXV(4)
+        ZAD     /ZPRZ0(4),/BZV(4)
+        ZAD     /ZPRZ0(4),/PXA(4)
+        ZAD     /ZPRZ0(4),/PXB(4)
+        JMP/    WSTOR
+WPROJ EQU *
+        ZAD     /AXV(4),/PROD(4)
+        M       /FOCAL+2(2),/PROD(4)
+        D       /AZV+2(2),/PROD+1(3)
+        ZAD     /PROD+1(3),/PXA(4)
+        A       /CENTER(4),/PXA(4)
+        ZAD     /BXV(4),/PROD(4)
+        M       /FOCAL+2(2),/PROD(4)
+        D       /BZV+2(2),/PROD+1(3)
+        ZAD     /PROD+1(3),/PXB(4)
+        A       /CENTER(4),/PXB(4)
+WSTOR EQU *
+        LDA/    KEEPV+2
+        STA+    Z+
+        LDA/    AZV+2
+        STA+    Z+
+        LDA/    BZV+2
+        STA+    Z+
+        LDA/    PXA+2
+        STA+    Z+
+        LDA/    PXB+2
+        STA+    Z+
+        LDA+    Y+
+        STA+    Z+
+        LDA/    BLFT+2
+        DCA
+        STA/    BLFT+2
+        LDA/    BLFT+2
+        BZ      WBEND
+        JMP/    WSEG
+WBEND EQU *
+        XFR     Y,A
+        STA/    IPTR+2
+        XFR     Z,A
+        STA/    GPTR+2
+        POP     X,6
+CPL
+DIRECT
+        SVC     7
+CPL
+IF (IPTR.NE.IEND) GO TO WPBAD
+IF (GPTR.NE.GEND) GO TO WPBAD
+FPTR=FBAS
+DONE=0
+WCLR:
+DIRECT
+        STK     X,6
+        LDA/    FPTR+2
+        XAZ
+        LDA/    SBATCH+2
+        STA/    NLFT+2
+WCLOOP EQU *
+        LDA=    0
+        STA+    Z+
+        STA+    Z+
+        LDA/    NLFT+2
+        DCA
+        STA/    NLFT+2
+        LDA/    NLFT+2
+        BNZ     WCLOOP
+        XFR     Z,A
+        STA/    FPTR+2
+        POP     X,6
+CPL
+DIRECT
+        SVC     7
+CPL
+DONE=DONE+SBATCH
+IF (DONE.LT.NSLICE) GO TO WCLR
+IF (FPTR.NE.FEND) GO TO WPBAD
+WNO=1
+WREAD:
+DIRECT
+        STK     X,6
+        LDA/    RPTR+2
+        XAY
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/KEEPV(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/AZV(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/BZV(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/PXA(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/PXB(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/COLOR(4)
+        XFR     Y,A
+        STA/    RPTR+2
+        POP     X,6
+CPL
+IF (KEEPV.EQ.2) GO TO WRBAD
+IF (KEEPV.EQ.0) GO TO WADV
+IF (PXA.EQ.PXB) GO TO WADV
+IF (PXA.LT.PXB) GO TO WAB
+LPIX=PXB
+RPIX=PXA
+LDEP=BZV
+RDEP=AZV
+GO TO WVCLP
+WAB:
+LPIX=PXA
+RPIX=PXB
+LDEP=AZV
+RDEP=BZV
+WVCLP:
+LO=LPIX
+HI=RPIX
+IF (LO.LT.2) LO=2
+IF (HI.GT.319) HI=319
+IF (LO.GE.HI) GO TO WADV
+LO=LO+1
+LO=LO/4
+HI=HI+1
+HI=HI/4
+IF (LO.GE.HI) GO TO WADV
+WSPAN=RPIX-LPIX
+QL=QNUM/LDEP
+QR=QNUM/RDEP
+QDIF=QR-QL
+QSTEP=QDIF*4
+QBASE=QL*WSPAN
+QACC=LO*4
+QACC=QACC+2
+QACC=QACC-LPIX
+QACC=QACC*QDIF
+QACC=QACC+QBASE
+FPTR=LO*4
+FPTR=FPTR+FBAS
+FSTOP=HI*4
+FSTOP=FSTOP+FBAS
+SLICE=LO
+WSBAT:
+CHUNK=HI-SLICE
+IF (CHUNK.GT.SBATCH) CHUNK=SBATCH
+DIRECT
+        STK     X,6
+        LDA/    FPTR+2
+        XAZ
+        LDA/    CHUNK+2
+        STA/    NLFT+2
+WRAST EQU *
+        XFR     Z,Y
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/QOLD(4)
+        ZAD     /QACC(4),/QCUR(4)
+        D       /WSPAN(4),/QCUR(4)
+        C       /QOLD(4),/QCUR(4)
+        BGZ     WWIN
+        LDA+    Z+
+        LDA+    Z+
+        JMP/    WPIX
+WWIN EQU *
+        LDA/    QCUR+2
+        STA+    Z+
+        ZAD     /QCUR(4),/HTMP(4)
+        M       /HSCL+2(2),/HTMP(4)
+        A       /HBIAS(4),/HTMP(4)
+        ZAD     /HTMP(2),/HVAL(4)
+        C       /HMAX(4),/HVAL(4)
+        BGZ     WHCAP
+        JMP/    WHST
+WHCAP EQU *
+        ZAD     /HMAX(4),/HVAL(4)
+WHST EQU *
+        M       /HBYTE+2(2),/HVAL(4)
+        A       /COLOR(4),/HVAL(4)
+        LDA/    HVAL+2
+        STA+    Z+
+WPIX EQU *
+        A       /QSTEP(4),/QACC(4)
+        LDA/    NLFT+2
+        DCA
+        STA/    NLFT+2
+        LDA/    NLFT+2
+        BZ      WREND
+        JMP/    WRAST
+WREND EQU *
+        XFR     Z,A
+        STA/    FPTR+2
+        POP     X,6
+CPL
+DIRECT
+        SVC     7
+CPL
+SLICE=SLICE+CHUNK
+IF (SLICE.LT.HI) GO TO WSBAT
+IF (FPTR.NE.FSTOP) GO TO WPBAD
+WADV:
+IF (WNO.EQ.NWALLS) GO TO WVBEG
+WNO=WNO+1
+GO TO WREAD
+WVBEG:
+IF (RPTR.NE.GEND) GO TO WPBAD
+IF (FRM.EQ.0) GO TO FVSCAN
+GTIME(INTEGER,TG)
+FVSCAN:
+FPTR=FBAS
+WPTR=WBAS
+DONE=0
+WVERIFY:
+DIRECT
+        STK     X,6
+        LDA/    REFPTR+2
+        XAY
+        XFR     Y,X
+        LDA/    FPTR+2
+        XAY
+        LDA/    WPTR+2
+        XAZ
+        LDA/    SBATCH+2
+        STA/    NLFT+2
+WVLOOP EQU *
+        LDA=    1
+        STA/    VFIELD+2
+        LDA+    X+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/EXPECT(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/ACT(4)
+        C       /EXPECT(4),/ACT(4)
+        BNZ     WVDONE
+        LDA=    2
+        STA/    VFIELD+2
+        LDA+    X+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/EXPECT(4)
+        LDA+    Y+
+        STA/    WVAL+2
+        ZAD     /WVAL+2(2),/ACT(4)
+        C       /EXPECT(4),/ACT(4)
+        BNZ     WVDONE
+        LDA/    ACT+2
+        STA+    Z+
+        LDA/    NLFT+2
+        DCA
+        STA/    NLFT+2
+        LDA/    NLFT+2
+        BNZ     WVLOOP
+WVDONE EQU *
+        XFR     X,A
+        STA/    REFPTR+2
+        XFR     Y,A
+        STA/    FPTR+2
+        XFR     Z,A
+        STA/    WPTR+2
+        POP     X,6
+CPL
+DIRECT
+        SVC     7
+CPL
+IF (NLFT.NE.0) GO TO WDIFF
+DONE=DONE+SBATCH
+IF (DONE.LT.NSLICE) GO TO WVERIFY
+IF (REFPTR.NE.REND) GO TO WPBAD
+IF (FPTR.NE.FEND) GO TO WPBAD
+IF (WPTR.NE.WEND) GO TO WPBAD
+DIRECT
+        ZAD     /WSGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+DIRECT
+        ZAD     /WGGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+DIRECT
+        ZAD     /WFGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+DIRECT
+        ZAD     /WFLEAD(4),/GVAL(4)
+CPL
+IF (GVAL.NE.87654321) GO TO WGBAD
+DIRECT
+        ZAD     /WWGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+DIRECT
+        ZAD     /WRGUAR(4),/GVAL(4)
+CPL
+IF (GVAL.NE.12345678) GO TO WGBAD
+IF (FRM.EQ.0) GO TO SSERIAL
+GTIME(INTEGER,TV)
+SSERIAL:
+SIPTR=WBAS
+SDPTR=0
+SEND=0
+DIRECT
+        STK     X,6
+        LDA=    TXDATA
+        STA/    SDPTR+2
+        STA/    SEND+2
+        POP     X,6
+CPL
+SEND=SEND+216
+SGRP=1
+SLOAD:
+SLEFT=27-SGRP
+DIRECT
+        STK     X,6
+        LDA/    SIPTR+2
+        XAY
+        LDA+    Y+
+        STA/    SBUF
+        LDA+    Y+
+        STA/    SBUF+2
+        LDA/    SLEFT+2
+        BZ      SPAD
+        LDA+    Y+
+        JMP/    SSTORE
+SPAD EQU *
+        LDA=    0
+SSTORE EQU *
+        STA/    SBUF+4
+        XFR     Y,A
+        STA/    SIPTR+2
+        POP     X,6
+CPL
+SPASS=1
+SENC:
+DIRECT
+        LDA/    SPASS+2
+        DCA
+        BZ      SFIRST
+        ZAD     /SBUF+3(3),/SDATA(4)
+        JMP/    SRAW
+SFIRST EQU *
+        ZAD     /SBUF(3),/SDATA(4)
+SRAW EQU *
+CPL
+IF (SDATA.LT.0) SDATA=SDATA+16777216
+SD0=SDATA/262144
+STMP=SD0*262144
+SDATA=SDATA-STMP
+SD1=SDATA/4096
+STMP=SD1*4096
+SDATA=SDATA-STMP
+SD2=SDATA/64
+STMP=SD2*64
+SD3=SDATA-STMP
+IF (SLEFT.NE.0) GO TO SCHARS
+IF (SPASS.NE.2) GO TO SCHARS
+SD2=64
+SD3=64
+SCHARS:
+DIRECT
+        STK     X,6
+        LDA/    SDPTR+2
+        XAZ
+        LDA/    SD0+2
+        SLA
+        LDB=    SALPHA
+        AAB
+        XFR     B,X
+        LDA+    X+
+        STA/    SCHAR+2
+        LDA/    SD1+2
+        SLA
+        LDB=    SALPHA
+        AAB
+        XFR     B,X
+        LDA+    X+
+        STA/    SCLOW+2
+        ZAD     /SCHAR+2(2),/SPAIR(4)
+        M       /HBYTE+2(2),/SPAIR(4)
+        A       /SCLOW+2(2),/SPAIR(4)
+        LDA/    SPAIR+2
+        STA+    Z+
+        LDA/    SD2+2
+        SLA
+        LDB=    SALPHA
+        AAB
+        XFR     B,X
+        LDA+    X+
+        STA/    SCHAR+2
+        LDA/    SD3+2
+        SLA
+        LDB=    SALPHA
+        AAB
+        XFR     B,X
+        LDA+    X+
+        STA/    SCLOW+2
+        ZAD     /SCHAR+2(2),/SPAIR(4)
+        M       /HBYTE+2(2),/SPAIR(4)
+        A       /SCLOW+2(2),/SPAIR(4)
+        LDA/    SPAIR+2
+        STA+    Z+
+        XFR     Z,A
+        STA/    SDPTR+2
+        POP     X,6
+CPL
+IF (SPASS.EQ.2) GO TO SADV
+SPASS=2
+GO TO SENC
+SADV:
+DIRECT
+        SVC     7
+CPL
+IF (SLEFT.EQ.0) GO TO SSEND
+SGRP=SGRP+1
+GO TO SLOAD
+SSEND:
+IF (SIPTR.NE.WEND) GO TO SPBAD
+IF (SDPTR.NE.SEND) GO TO SPBAD
+DIRECT
+        STK     X,6
+        LDA/    SDPTR+2
+        XAZ
+        LDA=    0
+        STA+    Z+
+        LDA=    SPREFIX
+        XAY
+        LDA=    TXHEAD
+        XAZ
+        LDA+    Y+
+        STA+    Z+
+        LDA+    Y+
+        STA+    Z+
+        LDA+    Y+
+        STA+    Z+
+        LDA+    Y+
+        STA+    Z+
+        LDA+    Y+
+        STA+    Z+
+        LDA+    Y+
+        STA+    Z+
+        POP     X,6
+CPL
+IF (FRM.EQ.0) GO TO FOPEN
+GTIME(INTEGER,TE)
+WRITE(TX,FPKT) TXHEAD,TXDATA,' 8 0'
+IF (STATUS) GO TO FTXERR
+WRITE(TX,FGFX) 'PRESENT'
+IF (STATUS) GO TO FTXERR
+GTIME(INTEGER,TS)
+TDEL=TG-T0
+IF (TDEL.LT.0) TDEL=TDEL+864000
+GTOT=GTOT+TDEL
+TDEL=TV-TG
+IF (TDEL.LT.0) TDEL=TDEL+864000
+VTOT=VTOT+TDEL
+TDEL=TE-TV
+IF (TDEL.LT.0) TDEL=TDEL+864000
+ETOT=ETOT+TDEL
+TDEL=TS-TE
+IF (TDEL.LT.0) TDEL=TDEL+864000
+STOT=STOT+TDEL
+FSENT=FSENT+1
+FRM=FRM+1
+IF (FRM.LE.NFRM) GO TO FSTART
+ELAP=TS-TBEG
+IF (ELAP.LT.0) ELAP=ELAP+864000
+IF (FSEL.EQ.3) GO TO FSTATS
+CLOSE TX
+IF (STATUS) GO TO FTXBAD
+FSTATS:
+WRITE(CRT,FNUM) 'FRAMES SENT',FSENT
+WRITE(CRT,FNUM) 'GEOMETRY TENTHS',GTOT
+WRITE(CRT,FNUM) 'VERIFY AND PACK TENTHS',VTOT
+WRITE(CRT,FNUM) 'BASE64 ENCODE TENTHS',ETOT
+WRITE(CRT,FNUM) 'SERIAL WRITE TENTHS',STOT
+WRITE(CRT,FNUM) 'LOOP ELAPSED TENTHS',ELAP
+IF (ELAP.EQ.0) GO TO FCOARSE
+FRATE=FSENT*1000
+FRATE=FRATE/ELAP
+WRITE(CRT,FNUM) 'LOOP FPS X100',FRATE
+GO TO FREPORT
+FCOARSE:
+WRITE(CRT,FTXT) 'CLOCK TOO COARSE FOR FPS CALCULATION.'
+FREPORT:
+IF (FSEL.EQ.3) GO TO FLOOP
+WRITE(CRT,FTXT) 'WALL FRAME LOOP COMPLETE.'
+STOP 0
+FLOOP:
+WRITE(CRT,FTXT) 'WALL 20-FRAME BATCH COMPLETE. CTRL+C TO STOP.'
+GO TO FNEW
+FOPEN:
+WRITE(CRT,FNUM) 'PREFLIGHT SLICES VERIFIED',DONE
+WRITE(CRT,FTXT) 'OPENING SYS002 FOR FRAME LOOP.'
+OPEN OUTPUT TX
+IF (STATUS) GO TO FTXBAD
+WRITE(TX,FGFX) 'GFX ON'
+IF (STATUS) GO TO FTXERR
+FNEW:
+FRM=1
+FSENT=0
+GTOT=0
+VTOT=0
+ETOT=0
+STOT=0
+GO TO FSTART
+FTXERR:
+CLOSE TX
+FTXBAD:
+WRITE(CRT,FTXT) 'SYS002 I/O ERROR. CHECK DEVICE ASSIGNMENT.'
+WRITE(CRT,FNUM) 'FRAMES SENT',FSENT
+STOP 1
+SPBAD:
+WRITE(CRT,FTXT) 'WALL SERIAL ENCODING CURSOR BAD.'
+GO TO FABORT
+WDIFF:
+VSLICE=DONE+SBATCH
+VSLICE=VSLICE-NLFT
+VSLICE=VSLICE+1
+WRITE(CRT,FNUM) 'FAILED SLICE',VSLICE
+WRITE(CRT,FNUM) 'FIELD (1=DEPTH, 2=WIRE PAIR)',VFIELD
+WRITE(CRT,FNUM) 'ACTUAL WORD',ACT
+WRITE(CRT,FNUM) 'EXPECTED WORD',EXPECT
+GO TO FABORT
+WPBAD:
+WRITE(CRT,FTXT) 'WALL VIEWPORT CURSOR BAD.'
+GO TO FABORT
+WRBAD:
+WRITE(CRT,FNUM) 'WALL OUT OF RANGE',WNO
+GO TO FABORT
+WGBAD:
+WRITE(CRT,FTXT) 'WALL VIEWPORT BUFFER OR TABLE GUARD BAD.'
+GO TO FABORT
+FABORT:
+WRITE(CRT,FNUM) 'FAILED FRAME (0=PREFLIGHT)',FRM
+WRITE(CRT,FNUM) 'FRAMES SENT',FSENT
+IF (FRM.EQ.0) STOP 1
+CLOSE TX
+STOP 1
+DIRECT
+WMIN EQU *
+        DW      X'FFFF'
+        DW      X'8000'
+WMAX EQU *
+        DW      X'0000'
+        DW      X'7FFF'
+WSCENE EQU *
+        DW      X'FB03'
+        DW      X'09F7'
+        DW      X'0548'
+        DW      X'05B8'
+        DW      X'004F'
+        DW      X'0257'
+        DW      X'0384'
+        DW      X'00C5'
+        DW      X'044B'
+        DW      X'00CF'
+        DW      X'023D'
+        DW      X'08AA'
+        DW      X'047F'
+        DW      X'06AD'
+        DW      X'00BF'
+        DW      X'04F8'
+        DW      X'043E'
+        DW      X'06AA'
+        DW      X'033F'
+        DW      X'009F'
+        DW      X'0024'
+        DW      X'02C7'
+        DW      X'019C'
+        DW      X'047E'
+        DW      X'00AF'
+        DW      X'00F8'
+        DW      X'026F'
+        DW      X'017B'
+        DW      X'02A6'
+        DW      X'00DF'
+        DW      X'0490'
+        DW      X'04BE'
+        DW      X'0499'
+        DW      X'04BC'
+        DW      X'005F'
+        DW      X'0257'
+        DW      X'0384'
+        DW      X'00C5'
+        DW      X'044B'
+        DW      X'00EF'
+WSGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+WGEOM EQU *
+        DB      0,96
+WGGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+WFLEAD EQU *
+        DW      X'0539'
+        DW      X'7FB1'
+WFRAME EQU *
+        DB      0,160
+        DB      0,160
+WFGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+WWIRE EQU *
+        DB      0,160
+WWGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+WREF EQU *
+        DW      X'1934'
+        DW      X'434F'
+        DW      X'1934'
+        DW      X'434F'
+        DW      X'1934'
+        DW      X'434F'
+        DW      X'1934'
+        DW      X'434F'
+        DW      X'1934'
+        DW      X'434F'
+        DW      X'7D85'
+        DW      X'FFAF'
+        DW      X'7AE3'
+        DW      X'FFAF'
+        DW      X'7840'
+        DW      X'FFAF'
+        DW      X'759D'
+        DW      X'FFAF'
+        DW      X'72FB'
+        DW      X'FFAF'
+        DW      X'7058'
+        DW      X'FFAF'
+        DW      X'6DB5'
+        DW      X'FFAF'
+        DW      X'6B13'
+        DW      X'FFAF'
+        DW      X'6870'
+        DW      X'FFAF'
+        DW      X'65CD'
+        DW      X'FFAF'
+        DW      X'632A'
+        DW      X'FFAF'
+        DW      X'6088'
+        DW      X'FFAF'
+        DW      X'5DE5'
+        DW      X'F9AF'
+        DW      X'5B42'
+        DW      X'F2AF'
+        DW      X'58A0'
+        DW      X'EBAF'
+        DW      X'55FD'
+        DW      X'E4AF'
+        DW      X'535A'
+        DW      X'DDAF'
+        DW      X'50B8'
+        DW      X'D6AF'
+        DW      X'4E15'
+        DW      X'CFAF'
+        DW      X'4B72'
+        DW      X'C8AF'
+        DW      X'48CF'
+        DW      X'C1AF'
+        DW      X'462D'
+        DW      X'BAAF'
+        DW      X'438A'
+        DW      X'B3AF'
+        DW      X'40E7'
+        DW      X'ACAF'
+        DW      X'4037'
+        DW      X'ABCF'
+        DW      X'4053'
+        DW      X'ABCF'
+        DW      X'406F'
+        DW      X'ABCF'
+        DW      X'408B'
+        DW      X'ABCF'
+        DW      X'40A7'
+        DW      X'ACCF'
+        DW      X'40C3'
+        DW      X'ACCF'
+        DW      X'40DF'
+        DW      X'ACCF'
+        DW      X'40FB'
+        DW      X'ADCF'
+        DW      X'4117'
+        DW      X'ADCF'
+        DW      X'4133'
+        DW      X'ADCF'
+        DW      X'414F'
+        DW      X'ADCF'
+        DW      X'416B'
+        DW      X'AECF'
+        DW      X'4187'
+        DW      X'AECF'
+        DW      X'41A3'
+        DW      X'AECF'
+        DW      X'41BF'
+        DW      X'AFCF'
+        DW      X'41DB'
+        DW      X'AFCF'
+        DW      X'41F7'
+        DW      X'AFCF'
+        DW      X'4213'
+        DW      X'B0CF'
+        DW      X'422F'
+        DW      X'B0CF'
+        DW      X'424B'
+        DW      X'B0CF'
+        DW      X'4267'
+        DW      X'B0CF'
+        DW      X'4283'
+        DW      X'B1CF'
+        DW      X'429F'
+        DW      X'B1CF'
+        DW      X'42BB'
+        DW      X'B1CF'
+        DW      X'42D7'
+        DW      X'B2CF'
+        DW      X'1934'
+        DW      X'434F'
+        DW      X'1934'
+        DW      X'434F'
+        DW      X'1934'
+        DW      X'434F'
+        DW      X'1934'
+        DW      X'434F'
+        DW      X'1934'
+        DW      X'434F'
+        DW      X'1934'
+        DW      X'434F'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'0000'
+        DW      X'23A5'
+        DW      X'5F9F'
+        DW      X'23C2'
+        DW      X'5F9F'
+        DW      X'23DE'
+        DW      X'5F9F'
+        DW      X'23FB'
+        DW      X'609F'
+        DW      X'2418'
+        DW      X'609F'
+        DW      X'2435'
+        DW      X'609F'
+        DW      X'2452'
+        DW      X'609F'
+        DW      X'246F'
+        DW      X'619F'
+        DW      X'248B'
+        DW      X'619F'
+WRGUAR EQU *
+        DW      X'00BC'
+        DW      X'614E'
+SBUF EQU *
+        DB      0,6
+SALPHA EQU *
+        DW      X'0041'
+        DW      X'0042'
+        DW      X'0043'
+        DW      X'0044'
+        DW      X'0045'
+        DW      X'0046'
+        DW      X'0047'
+        DW      X'0048'
+        DW      X'0049'
+        DW      X'004A'
+        DW      X'004B'
+        DW      X'004C'
+        DW      X'004D'
+        DW      X'004E'
+        DW      X'004F'
+        DW      X'0050'
+        DW      X'0051'
+        DW      X'0052'
+        DW      X'0053'
+        DW      X'0054'
+        DW      X'0055'
+        DW      X'0056'
+        DW      X'0057'
+        DW      X'0058'
+        DW      X'0059'
+        DW      X'005A'
+        DW      X'0061'
+        DW      X'0062'
+        DW      X'0063'
+        DW      X'0064'
+        DW      X'0065'
+        DW      X'0066'
+        DW      X'0067'
+        DW      X'0068'
+        DW      X'0069'
+        DW      X'006A'
+        DW      X'006B'
+        DW      X'006C'
+        DW      X'006D'
+        DW      X'006E'
+        DW      X'006F'
+        DW      X'0070'
+        DW      X'0071'
+        DW      X'0072'
+        DW      X'0073'
+        DW      X'0074'
+        DW      X'0075'
+        DW      X'0076'
+        DW      X'0077'
+        DW      X'0078'
+        DW      X'0079'
+        DW      X'007A'
+        DW      X'0030'
+        DW      X'0031'
+        DW      X'0032'
+        DW      X'0033'
+        DW      X'0034'
+        DW      X'0035'
+        DW      X'0036'
+        DW      X'0037'
+        DW      X'0038'
+        DW      X'0039'
+        DW      X'002B'
+        DW      X'002F'
+        DW      X'003D'
+SPREFIX EQU *
+        DW      X'5741'
+        DW      X'4C4C'
+        DW      X'5F46'
+        DW      X'5241'
+        DW      X'4D45'
+        DW      X'2000'
+CPL
+END
