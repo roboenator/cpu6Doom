@@ -1,3 +1,5 @@
+![Splash](/CenturionGFX/assets/cpu6doom-splash.png)
+
 # cpu6Doom
 
 cpu6Doom is an original first-person 2.5D game experiment for the Centurion
