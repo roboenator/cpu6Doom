@@ -10,6 +10,9 @@ Pick up the cell to power the player's arm and pulse the creature.
 The CPU6 runs the game and computes the view. CenturionGFX draws that view on
 a PC or Raspberry Pi, displays gameplay notices, and plays audio locally.
 
+This project is intended as a starting point for a hopefully much more complete
+playing experience.
+
 ## Quick start on Meisaka's WebCenREE emulator
 
 ### 1. Prepare the Centurion guest
@@ -113,6 +116,8 @@ CRT0 and in CenturionGFX. The [full keystroke table](docs/BUILD_AND_RUN.md#crt0-
 walks through all seven notices. It expects 30 accepted snapshots and 30
 frames sent. For a blank display or stalled write, follow the
 [CRT2 text and frame smoke test](docs/BUILD_AND_RUN.md#native-serial-frame-smoke-test).
+
+![Play](/docs/screenshots/centuriongfx-power-cell-and-creature.png)
 
 ## How the pieces fit
 
