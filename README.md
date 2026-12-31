@@ -70,6 +70,10 @@ Leave **Force RTS** off for MUX2 and keep CRT0 and CRT1 as local consoles.
 The tested setup uses **Cycle Locked** for **Timer Interrupt**. If **Ext2**
 is grayed out, check the WebSocket connection first.
 
+** NOTE! Currently the performance is hindered by the effective speed of the emulators serial port.
+It seems to have an effective measured throughput of about 600 baud. On real hardware at 9600 baud,
+the game should become playable.**
+
 ### 4. Run both tasks and play
 
 On **CRT1**, confirm `.IOA` shows the shared file on `SYS001` and `CRT2` on
